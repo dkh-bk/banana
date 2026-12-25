@@ -1,7 +1,7 @@
 {
   "name": "banana",
   "version": "1.0.0",
-  "description": "A self-hosted web and mobile UI for Claude Code, built on the Claude Agent SDK",
+  "description": "A self-hosted web and mobile workspace where coding agents work together",
   "scripts": {
     "start": "tsx index.ts",
     "web": "tsx server.ts",
