@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { json, type Route } from "../lib/http.js";
+import { AGENT, type AgentConfig } from "../lib/agent-config.js";
 
 // Serve a file with an ETag (mtime + size): a revalidating reload gets 304s instead of every byte again.
 // Text is gzipped once per file version and kept in memory (the app's own files are small).
@@ -28,6 +29,22 @@ export async function serve(req: IncomingMessage, res: ServerResponse, file: URL
 
 const page = new URL("../public/index.html", import.meta.url);
 const loginPage = new URL("../public/login.html", import.meta.url);
+
+const htmlEsc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+// Fill the page's agent name tokens and expose the config to client scripts before they load.
+export function renderPage(html: string, agent: AgentConfig = AGENT): string {
+  const config = JSON.stringify(agent).replace(/</g, "\\u003c");
+  return html
+    .replace(/<meta charset="utf-8">/i, (m) => `${m}\n<script>window.AGENT=${config}</script>`)
+    .replaceAll("__AGENT_NAME__", () => htmlEsc(agent.name));
+}
+
+// The page ETag includes the agent config so a changed env after restart is not answered with 304.
+export function pageEtag(v: string, agent: AgentConfig = AGENT): string {
+  const key = createHash("sha1").update(JSON.stringify(agent)).digest("hex").slice(0, 8);
+  return `W/"page-${v}-${key}"`;
+}
 const STATIC: Record<string, string> = { // PWA assets in public/
   "/manifest.webmanifest": "application/manifest+json",
   "/sw.js": "text/javascript; charset=utf-8",
@@ -54,10 +71,10 @@ export const routes: Route[] = [
   { method: "GET", match: "/version", handle: async (req, res, url) => json(res, 200, { version: await version() }) },
   // The page links its CSS/JS with ?v=<version>, so no cache (browser, Cloudflare) can pair new HTML with old files.
   { method: "GET", match: "/", handle: async (req, res, url) => {
-    const v = await version(), etag = `W/"page-${v}"`;
+    const v = await version(), etag = pageEtag(v);
     const head = { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache", etag };
     if (req.headers["if-none-match"] === etag) return res.writeHead(304, head).end();
-    const html = (await readFile(page, "utf8")).replace(/(href|src)="\/(app\.css|js\/[\w-]+\.js)"/g, `$1="/$2?v=${v}"`);
+    const html = renderPage((await readFile(page, "utf8")).replace(/(href|src)="\/(app\.css|js\/[\w-]+\.js)"/g, `$1="/$2?v=${v}"`));
     res.writeHead(200, head).end(html);
   } },
   { method: "GET", match: "/login.html", handle: async (req, res, url) => {

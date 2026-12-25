@@ -11,7 +11,7 @@ async function waitForAcpBackends(page: Page) {
   await page.evaluate(() => (window as any).loadSessions());
 }
 
-test.describe("Quick Chat (Banana Assistant)", () => {
+test.describe("Quick Chat (Monkey Assistant)", () => {
   test("opens via launcher and Alt+M, closes without confirm when empty, defaults to main env", async ({ page }) => {
     await page.goto("/");
     await waitForAcpBackends(page);

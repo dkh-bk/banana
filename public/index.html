@@ -100,7 +100,7 @@ try {
       </div>
       <div class="ta-wrap">
         <div class="ghost" id="ghost" aria-hidden="true" hidden></div>
-        <textarea id="prompt" rows="2" placeholder="Ask Banana" autofocus></textarea>
+        <textarea id="prompt" rows="2" placeholder="Ask __AGENT_NAME__" autofocus></textarea>
       </div>
       <div class="bar">
         <button type="button" class="chip" id="attachBtn" title="Attach images or text files (or paste / drop them)" aria-label="Attach images or text files (or paste / drop them)"><i data-icon="paperclip"></i></button>
@@ -160,7 +160,7 @@ try {
   <dialog id="takeoverDlg" aria-label="Take over this session?">
     <div class="tk-dlg">
       <h3>Take over this session?</h3>
-      <p>Banana closes the Claude CLI that has it open in a terminal (process <span id="takeoverPid"></span>), then you continue here.</p>
+      <p>__AGENT_NAME__ closes the Claude CLI that has it open in a terminal (process <span id="takeoverPid"></span>), then you continue here.</p>
       <ul>
         <li>The conversation is kept: it is saved on disk.</li>
         <li>Background jobs that CLI started (shells, agents) stop with it.</li>
@@ -321,7 +321,7 @@ try {
         <button type="button" class="swatch" data-accent="pink" role="radio" aria-checked="false" aria-label="Pink" title="Pink"></button>
       </div>
     </div>
-    <label><input type="checkbox" id="setSound"><span>Sound when done<small>A soft blip when Banana finishes a reply; phones also buzz lightly.</small></span></label>
+    <label><input type="checkbox" id="setSound"><span>Sound when done<small>A soft blip when __AGENT_NAME__ finishes a reply; phones also buzz lightly.</small></span></label>
     <label><input type="checkbox" id="setPush"><span>Notifications<small>Notify me when a session finishes responding while the app isn't open.</small></span></label>
     <div id="setNote"></div>
     <label><span>Voice input language<small id="setVoiceNote">Hold Space in an empty box, click <i data-icon="mic"></i>, or type /voice.</small></span><select class="chip" id="setVoiceLang"></select></label>

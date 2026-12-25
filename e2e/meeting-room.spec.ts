@@ -37,20 +37,20 @@ test.describe("meeting turns (Task 1)", () => {
   test("meeting look appears once a session has a review", async ({ page, request }) => {
     const host = await createAgyHost(request);
     await openHost(page, host);
-    await expect(page.locator("#wrap > .who").first()).toContainText("Banana");
+    await expect(page.locator("#wrap > .who").first()).toContainText("Monkey");
     await review(request, host, "first look");
     const card = page.locator(".rv");
     await expect(card.locator(".mr-sys")).toContainText("You asked agy to review");
     await expect(card.locator(".user.ask")).toContainText("@agy first look");
     await expect(card.locator(".rh")).toContainText("reviewer · notes only");
     await expect(page.locator("#wrap > .who").first()).toContainText("host");
-    await expect(page.locator("#wrap > .who").first()).not.toContainText("Banana");
+    await expect(page.locator("#wrap > .who").first()).not.toContainText("Monkey");
   });
 
-  test("a session without reviews keeps the Banana label", async ({ page, request }) => {
+  test("a session without reviews keeps the Monkey label", async ({ page, request }) => {
     const host = await createAgyHost(request);
     await openHost(page, host);
-    await expect(page.locator("#wrap > .who").first()).toContainText("Banana");
+    await expect(page.locator("#wrap > .who").first()).toContainText("Monkey");
     await expect(page.locator(".rv")).toHaveCount(0);
   });
 
@@ -112,7 +112,7 @@ test.describe("participants bar (Task 2)", () => {
     await page.evaluate(`openSession(${JSON.stringify(plain)}, ${JSON.stringify(WORK)})`);
     await expect(page.locator("#wrap .user").first()).toContainText("plain host");
     await expect(page.locator("#room")).toBeHidden();
-    await expect(page.locator("#wrap > .who").first()).toContainText("Banana");
+    await expect(page.locator("#wrap > .who").first()).toContainText("Monkey");
   });
 });
 

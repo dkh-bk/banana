@@ -39,7 +39,7 @@ function voiceUi() {
   $("micBtn").classList.toggle("rec", on);
   $("micBtn").innerHTML = icon(on ? "mic-off" : "mic");
   $("micBtn").title = on ? "Stop dictation" : `Voice input (${VOICE_LANGS[voiceLang()]}) · hold Space in an empty box`;
-  $("prompt").placeholder = on ? "Listening… (release Space or click mic to stop)" : "Ask Banana";
+  $("prompt").placeholder = on ? "Listening… (release Space or click mic to stop)" : `Ask ${AGENT_NAME}`;
 }
 
 if (!SpeechRec) $("micBtn").hidden = true;

@@ -62,7 +62,7 @@ function clearReviewTarget() {
   review.model = "";
   review.ctx = null;
   const p = $("prompt");
-  if (p) p.placeholder = "Ask Banana";
+  if (p) p.placeholder = `Ask ${AGENT_NAME}`;
   if (typeof render === "function") render();
 }
 
@@ -191,7 +191,7 @@ function sessionCards() {
 }
 const inMeeting = () => !!state.sessionId && sessionCards().length > 0;
 function whoHTML() {
-  if (!inMeeting()) return `${monkeyHTML("idle", 24)}<span>Banana</span>`;
+  if (!inMeeting()) return `${monkeyHTML("idle", 24)}<span>${esc(AGENT_NAME)}</span>`;
   const env = hostEnv();
   return `${mrAvatar(env, 24)}<b>${esc(rvHostLabel())}</b><span class="mr-role">host</span>`;
 }

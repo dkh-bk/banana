@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { watch } from "node:fs";
 import { query, getSessionMessages, getSessionInfo, type CanUseTool, type PermissionMode, type Query, type SDKUserMessage, type SettingSource } from "@anthropic-ai/claude-agent-sdk";
 import { HOME } from "./http.js";
+import { AGENT } from "./agent-config.js";
 import { goEnv, GO_DEFAULT_MODEL } from "./go.js";
 import * as push from "./push.js";
 import { isReviewSid, reviewWritable, tagReview } from "./review.js";
@@ -463,8 +464,8 @@ async function getHost(turn: Turn, at?: string): Promise<Host> {
     : isNew ? { sessionId: sid } : { resume: sid, ...(at ? { resumeSessionAt: at } : {}) };
   const backend: "claude" | "go" = turn.backend ?? "claude";
   const backendLine = backend === "go"
-    ? `If asked what model you are, say honestly that Banana runs on ${model ?? GO_DEFAULT_MODEL} through the OpenCode Go plan.`
-    : "If asked what model you are, say honestly that Banana runs on Claude by Anthropic.";
+    ? `If asked what model you are, say honestly that ${AGENT.name} runs on ${model ?? GO_DEFAULT_MODEL} through the OpenCode Go plan.`
+    : `If asked what model you are, say honestly that ${AGENT.name} runs on Claude by Anthropic.`;
   const q = query({
     prompt: chan.stream,
     options: {
@@ -492,7 +493,7 @@ async function getHost(turn: Turn, at?: string): Promise<Host> {
         type: "preset",
         preset: "claude_code",
         append:
-          "In this app you go by the name Banana (the user's nickname for you; the UI shows a friendly monkey mascot). Introduce and refer to yourself as Banana. " +
+          `In this app you go by the name ${AGENT.name}. Introduce and refer to yourself as ${AGENT.name}. ` +
           backendLine +
           "\n\n" +
           "This chat UI renders a fenced code block with the language `draft` as a copyable card. Whenever you write text the user will paste somewhere else (an email, a PMS/issue/PR comment, a chat message, a ticket), put the whole draft inside one ```draft block (markdown inside is fine). One block per draft.",

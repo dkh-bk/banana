@@ -24,6 +24,7 @@ Not affiliated with Anthropic.
 - Plugins: client add-ons loaded from `plugins/<id>/`; see [docs/plugins.md](docs/plugins.md).
 - Web Push notifications and an installable PWA (manifest and service worker).
 - Login with WebAuthn passkeys, TOTP backup codes, and one-time bootstrap registration; optional Cloudflare Access JWT check for remote requests.
+- Configurable assistant name: `AGENT_NAME` (default `Monkey`).
 - Extra agent backends: an ACP backend for Antigravity (`agy`), and a "Go" backend that runs Claude Code against an OpenCode Go gateway.
 - Reviewer: runs a read-only reviewer agent on a session; it may only write notes under `.agent-tmp/reviewer/<env>/`.
 

@@ -11,7 +11,7 @@ async function boot(page: Page) {
 test("composer placeholder is short and smaller than the prompt text", async ({ page }) => {
   await boot(page);
   const prompt = page.locator("#prompt");
-  await expect(prompt).toHaveAttribute("placeholder", "Ask Banana");
+  await expect(prompt).toHaveAttribute("placeholder", "Ask Monkey");
   const sizes = await prompt.evaluate((el) => ({
     text: getComputedStyle(el).fontSize,
     placeholder: getComputedStyle(el, "::placeholder").fontSize,
@@ -35,7 +35,7 @@ test("turn status shows inside the box while busy, then hides when idle", async 
   const status = page.locator("#turnStatus");
   await expect(status).toBeVisible();
   await expect(status).toHaveAttribute("data-state", "thinking");
-  await expect(status.locator(".turn-label")).toHaveText("Banana is thinking…");
+  await expect(status.locator(".turn-label")).toHaveText("Monkey is thinking…");
   await expect(status.locator(".turn-time")).toHaveText(/^00:1[12]$/);
   await expect(status.locator(".turn-monkey .monkey[data-state='thinking']")).toBeAttached();
   expect(await status.evaluate((el) => el.closest("#box") !== null)).toBe(true);

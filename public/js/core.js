@@ -1,5 +1,6 @@
 // DOM refs, state, helpers, renderers, attachments, header/composer state. Classic script: shares globals with the other public/js files; load order is in index.html.
 const $ = (id) => document.getElementById(id);
+const AGENT_NAME = (window.AGENT && window.AGENT.name) || "Monkey";
 const wrap = $("wrap"), log = $("log");
 // Visible chat height for the sticky permission card's max-height (Safari ignores cqh here).
 new ResizeObserver(() => log.style.setProperty("--log-h", log.clientHeight + "px")).observe(log);
@@ -279,7 +280,7 @@ const addUser = (t, imgs = [], uuid) => {
     + (showRw ? `<div class="uacts"><button type="button" class="rw" title="Rewind to here" aria-label="Rewind to here">${icon("rotate-ccw", 14)}</button></div>` : "") + `</div>`);
   el._text = t.replace(ATTACHED, "");
   if (!state.opening && typeof flyIn === "function") flyIn(el);
-  add(`<div class="who">${typeof whoHTML === "function" ? whoHTML() : `${monkeyHTML("idle", 24)}<span>Banana</span>`}</div>`);
+  add(`<div class="who">${typeof whoHTML === "function" ? whoHTML() : `${monkeyHTML("idle", 24)}<span>${esc(AGENT_NAME)}</span>`}</div>`);
   if (!state.opening) scroll(true);
 };
 
@@ -829,7 +830,7 @@ function addPermission({ id, name, input }) {
   const monkey = typeof monkeyHTML === "function" ? monkeyHTML("permission", 44) : "";
   const title = name === "ExitPlanMode"
     ? "Approve this plan and start editing?"
-    : `Banana wants to use <span class="mono">${esc(name)}</span>`;
+    : `${esc(AGENT_NAME)} wants to use <span class="mono">${esc(name)}</span>`;
   const card = add(`<div class="perm" data-perm="${esc(id)}">
     <div class="perm-head">
       <div class="perm-monkey">${monkey}</div>
@@ -856,7 +857,7 @@ function addQuestions(id, questions) {
       <div class="perm-monkey">${monkey}</div>
       <div class="perm-titles">
         <div class="perm-kicker"><span class="perm-dot" aria-hidden="true"></span>NEEDS YOUR OK</div>
-        <h4>Banana has a question</h4>
+        <h4>${esc(AGENT_NAME)} has a question</h4>
       </div>
     </div>
     ${questions.map((q, i) => `<fieldset class="q" data-q="${i}">
@@ -1012,7 +1013,7 @@ function render() {
     note.classList.add("tk-host");
   } else if (sid && !runs.has(sid) && goEnded.has(sid)) {
     const g = goEnded.get(sid);
-    noteHtml = `<b>claude-go finished</b> at ${hhmm(g.endedAt)} · ${dur(g.endedAt - g.startedAt)}. The next turn runs here in Banana.`;
+    noteHtml = `<b>claude-go finished</b> at ${hhmm(g.endedAt)} · ${dur(g.endedAt - g.startedAt)}. The next turn runs here in ${esc(AGENT_NAME)}.`;
     note.classList.add("done");
   }
   note.hidden = !noteHtml;
@@ -1046,7 +1047,7 @@ function renderExtNote(ex) {
     return `<div class="tk"><span class="txt"><b>Open in a terminal on this computer</b> (Claude CLI, idle).<span class="sub">Sending here would split the history. Take over to close it there and continue here.</span></span><span class="btns">${copy}<button type="button" class="btn primary" data-tk-open>Take over</button></span></div>`;
   }
   const title = ex.app === "desktop" ? "Open in the Claude desktop app" : "Open in another Claude app";
-  return `<div class="tk"><span class="txt"><b>${title}</b>.<span class="sub">Close or archive it there first; Banana does not close another app's session.</span></span><span class="btns">${copy}</span></div>`;
+  return `<div class="tk"><span class="txt"><b>${title}</b>.<span class="sub">Close or archive it there first; ${esc(AGENT_NAME)} does not close another app's session.</span></span><span class="btns">${copy}</span></div>`;
 }
 
 let tkSid = null, tkCwd = null;

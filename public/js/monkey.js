@@ -247,7 +247,7 @@ function monkeyState() {
             }
           }
         }
-        return { state: "permission", label: "Banana needs your OK!", chip };
+        return { state: "permission", label: `${AGENT_NAME} needs your OK!`, chip };
       }
     }
   }
@@ -274,34 +274,34 @@ function monkeyState() {
         : { state: "error", label: "Hit an error", chip: "Error" };
     }
     if (e.type === "error") return { state: "error", label: "Hit an error", chip: "Error" };
-    if (e.type === "thinking") return { state: "thinking", label: "Banana is thinking…", chip: "Thinking" };
+    if (e.type === "thinking") return { state: "thinking", label: `${AGENT_NAME} is thinking…`, chip: "Thinking" };
     if (e.type === "text") return { state: "thinking", label: "Writing a reply…", chip: "Reply" };
-    if (e.type === "tool_result") return { state: "thinking", label: "Banana is thinking…", chip: "Thinking" };
+    if (e.type === "tool_result") return { state: "thinking", label: `${AGENT_NAME} is thinking…`, chip: "Thinking" };
     if (e.type === "tool") {
       const name = e.name || "tool";
       if (READ_TOOLS.has(name)) {
         const t = shortTarget(e.input, true);
-        return { state: "reading", label: t ? `Banana is reading ${t}…` : "Banana is reading…", chip: name };
+        return { state: "reading", label: t ? `${AGENT_NAME} is reading ${t}…` : `${AGENT_NAME} is reading…`, chip: name };
       }
       if (EDIT_TOOLS.has(name)) {
         const t = shortTarget(e.input, true);
-        return { state: "editing", label: t ? `Banana is editing ${t}…` : "Banana is editing…", chip: name };
+        return { state: "editing", label: t ? `${AGENT_NAME} is editing ${t}…` : `${AGENT_NAME} is editing…`, chip: name };
       }
       if (BASH_TOOLS.has(name)) {
         const t = shortTarget(e.input, false);
-        return { state: "bash", label: t ? `Banana is running ${t}…` : "Banana is running a command…", chip: name };
+        return { state: "bash", label: t ? `${AGENT_NAME} is running ${t}…` : `${AGENT_NAME} is running a command…`, chip: name };
       }
       if (WEB_TOOLS.has(name)) {
         const t = shortTarget(e.input, false);
-        return { state: "web", label: t ? `Banana is searching ${t}…` : "Banana is searching the web…", chip: name };
+        return { state: "web", label: t ? `${AGENT_NAME} is searching ${t}…` : `${AGENT_NAME} is searching the web…`, chip: name };
       }
       if (SUBAGENT_TOOLS.has(name)) {
-        return { state: "subagent", label: "Banana launched a helper…", chip: name };
+        return { state: "subagent", label: `${AGENT_NAME} launched a helper…`, chip: name };
       }
-      return { state: "thinking", label: `Banana is using ${name}…`, chip: name };
+      return { state: "thinking", label: `${AGENT_NAME} is using ${name}…`, chip: name };
     }
   }
-  return { state: "thinking", label: "Banana is thinking…", chip: "Thinking" };
+  return { state: "thinking", label: `${AGENT_NAME} is thinking…`, chip: "Thinking" };
 }
 
 // ---------- Turn status row (inside the composer box) ----------

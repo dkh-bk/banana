@@ -253,7 +253,7 @@ test("banner for the desktop app has no take over", async ({ page }) => {
   const note = page.locator("#extNote");
   await expect(note).toBeVisible();
   await expect(note).toContainText("Open in the Claude desktop app");
-  await expect(note).toContainText("Close or archive it there first; Banana does not close another app's session.");
+  await expect(note).toContainText("Close or archive it there first; Monkey does not close another app's session.");
   await expect(note.getByRole("button", { name: "Take over", exact: true })).toHaveCount(0);
   await expect(note.getByRole("button", { name: "Copy resume command", exact: true })).toBeVisible();
 });

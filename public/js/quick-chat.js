@@ -1,4 +1,4 @@
-// Quick Chat (Banana Assistant): floating temporary chat in an empty folder with minimal UI.
+// Quick Chat (agent assistant): floating temporary chat in an empty folder with minimal UI.
 // Classic script: shares globals with core.js, icons.js, monkey.js, plugins.js, sidebar.js, composer.js.
 (() => {
   const dock = $("qcDock");
@@ -850,7 +850,7 @@
     fab.addEventListener("pointerup", onUp);
     fab.addEventListener("pointercancel", onUp);
   });
-  fab.title = "Banana · drag to move";
+  fab.title = `${AGENT_NAME} · drag to move`;
   addEventListener("resize", () => placeDock(savedPos()));
 
   loadSaved();
