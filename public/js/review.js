@@ -397,6 +397,7 @@ function loadReviewCardMeta(c) {
     c.ask = r.ask || c.ask;
     if (r.startedAt) c.startedAt = r.startedAt;
     paintReviewCard(c);
+    scroll();
   }).catch(() => {});
 }
 
@@ -451,6 +452,7 @@ function onReviewEvent(e) {
       paintReviewCard(c);
       break;
   }
+  scroll();
 }
 
 // After reload (or switching to the session): stored cards come back folded, placed by placeReviewCards.

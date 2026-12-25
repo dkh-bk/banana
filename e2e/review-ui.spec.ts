@@ -109,6 +109,23 @@ test.describe("review cards (Task 4)", () => {
     expect(await page.locator("#wrap > .text").count()).toBe(before);
   });
 
+  test("the thread follows a growing review card until the reader scrolls up", async ({ page }) => {
+    const sid = "00000000-0000-4000-8000-00000000e2e9";
+    await page.route((u) => u.pathname === "/reviews", (r) => r.fulfill({ json: { reviews: [{ id: "rv-follow", reviewer: "agy", ask: "check", startedAt: Date.now() }] } }));
+    await page.goto("/");
+    await page.waitForFunction("connects > 0 && !syncing");
+    const emit = (e: object) => page.evaluate((ev) => (window as any).onEvent({ data: JSON.stringify(ev) }), { review: "rv-follow", host: sid, ...e });
+    const gap = () => page.evaluate<number>("log.scrollHeight - log.scrollTop - log.clientHeight");
+    await page.evaluate(`state.sessionId = ${JSON.stringify(sid)}; addText("line\\n\\n".repeat(60), true); scroll(true);`);
+    await emit({ type: "text", text: "note\n\n".repeat(30) });
+    await expect(page.locator(".rv .ask")).toContainText("check");
+    await expect.poll(gap).toBeLessThan(5);
+    await page.evaluate("log.scrollTop = 0");
+    await page.waitForTimeout(100);
+    await emit({ type: "text", text: "more\n\n".repeat(30) });
+    expect(await page.evaluate("log.scrollTop")).toBe(0);
+  });
+
   test("send to host prefills, never sends", async ({ page, request }) => {
     const host = await createAgyHost(request);
     await openHost(page, host, { env: "claude" });
