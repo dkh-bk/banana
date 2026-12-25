@@ -270,7 +270,6 @@ try {
       };
       await caption("Quick Chat: ask, then throw it away");
       await click(app.locator("#qcFab"));
-      await app.evaluate(`$("qcPop").style.height = "400px"`); // resizable by the user; the demo window is short
       await zoom(1.3, 1, 0.2);
       await sleep(700);
       await app.locator("#qcInput").focus();
@@ -348,22 +347,16 @@ try {
       await sleep(300);
       await app.locator("#prompt").press("Enter");
       await app.waitForFunction("!review.target");
-      // Review cards do not follow the bottom by themselves, so scroll like a user would.
-      const follow = () => app.evaluate(`log.scrollTo({ top: log.scrollHeight, behavior: "smooth" })`);
       const rv = { review: review.id, host: sid };
       await emit({ type: "busy", ...rv });
       await emit({ type: "tool", id: "r1", name: "Read", input: { path: "src/cart/discount.ts" }, ...rv });
-      await follow();
       await sleep(700);
       await emit({ type: "tool", id: "r2", name: "Bash", input: { command: "git diff" }, ...rv });
-      await follow();
       await sleep(700);
       const verdict = "The fix is right. One case is left: `SAVE10` and `save10` still count as two codes. Compare them in lower case.";
       await stream(verdict, rv);
-      await follow();
       await emit({ type: "result", subtype: "success", ...rv });
       Object.assign(review, { status: "done", text: verdict, tools: [{ name: "Read" }, { name: "Bash" }], endedAt: Date.now(), at: 2 });
-      await follow();
       await sleep(1700);
       await click(app.locator("[data-rv-send]"));
       await app.waitForFunction("$('prompt').value.startsWith('Review from')", null, { timeout: 5000 });
@@ -455,7 +448,7 @@ try {
       await page.keyboard.press("Enter");
       await screen.getByText("1 file changed").waitFor({ timeout: 5000 });
       await sleep(1300);
-      await app.locator("#filesBtn").evaluate((el) => (el as HTMLElement).click()); // plugin buttons can push it under the panel
+      await click(app.locator("#filesBtn"));
       await sleep(400);
       await click(app.locator("#fq"));
       await page.keyboard.type("discount", { delay: 45 });
