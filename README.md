@@ -15,9 +15,7 @@
   A self-hosted workspace for coding agents, with Claude Code as the lead. Bring in other agents as backends or reviewers, hand work from one to another, and follow every run from your browser or phone. Everything as easy as eating a banana: each agent session is one banana. 🍌
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/desktop-dark.png" alt="Banana on desktop: session sidebar, the agent mascot and the composer" width="900" />
-</p>
+https://github.com/user-attachments/assets/4825e495-6dcc-4745-9fdc-60241c4e5f3a
 
 <p align="center"><sub>Open source, MIT. Not affiliated with Anthropic.</sub></p>
 
