@@ -195,14 +195,16 @@ test.describe("review cards (Task 4)", () => {
     const host = await createAgyHost(request, "first host prompt");
     expect((await request.post("/review", { data: { host, reviewer: "agy", text: "old ask", cwd: WORK } })).status()).toBe(202);
     await expect.poll(async () => (await (await request.get(`/reviews?host=${encodeURIComponent(host)}`)).json()).reviews[0]?.status, { timeout: 15_000 }).toBe("done");
-    // each fake turn is 2 events (prompt + reply): 21 more push the review's spot out of the 40 loaded
-    for (let i = 0; i < 21; i++) {
+    // a fake turn is 5 events (prompt, thinking, tool, result, reply): 9 more make 50, so the review's spot (5)
+    // is outside the 40 loaded and one "Load older" reaches the start
+    for (let i = 0; i < 9; i++) {
       expect((await request.post("/prompt", { data: { sessionId: host, text: `later prompt ${i}`, cwd: WORK, mode: "default" } })).status()).toBe(202);
       await expect.poll(async () => (await request.get(`/sessions/${encodeURIComponent(host)}?cwd=${encodeURIComponent(WORK)}`)).status(), { timeout: 15_000 }).toBe(200);
     }
     await openHost(page, host);
     await expect(page.locator(".older-bar + .rv")).toHaveCount(1);
-    await page.locator(".older-btn").click();
+    // A Playwright click scrolls up first, and the app then loads the page by itself and removes the button.
+    await page.locator(".older-btn").evaluate((b: HTMLElement) => b.click());
     await expect(page.locator(".rv + .user")).toContainText("later prompt 0");
   });
 

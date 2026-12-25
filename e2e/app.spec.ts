@@ -406,13 +406,13 @@ test.describe("UI (no model calls)", () => {
 
   test("model + effort popover works like Claude Code", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator("#modelBtn")).toHaveText("Opus 5.5 · Medium");
+    await expect(page.locator("#modelBtn")).toHaveText(/^Opus [\d.]+ · Medium$/);
     await page.locator("#modelBtn").click();
     await expect(page.locator('#modelPop [data-k="m:opus"]')).toContainText("✓");
     await page.keyboard.press("2"); // number keys pick a model
-    await expect(page.locator("#modelBtn")).toHaveText("Sonnet 5.5 · Medium");
+    await expect(page.locator("#modelBtn")).toHaveText(/^Sonnet [\d.]+ · Medium$/);
     await pickEffort(page, "Max");
-    await expect(page.locator("#modelBtn")).toHaveText("Sonnet 5.5 · Max");
+    await expect(page.locator("#modelBtn")).toHaveText(/^Sonnet [\d.]+ · Max$/);
     await page.locator("#modelBtn").click();
     await page.locator("main").click({ position: { x: 5, y: 5 } }); // click outside closes it
     await expect(page.locator("#modelPop")).toBeHidden();
@@ -436,7 +436,7 @@ test.describe("UI (no model calls)", () => {
     await expect(page.locator("#slashPop .sc").first()).toContainText("/compact");
     await p.fill("/model sonnet"); await p.press("Enter");
     await p.fill("/effort high"); await p.press("Enter");
-    await expect(page.locator("#modelBtn")).toHaveText("Sonnet 5.5 · High");
+    await expect(page.locator("#modelBtn")).toHaveText(/^Sonnet [\d.]+ · High$/);
     await expect(page.locator(".user")).toHaveCount(0); // handled on the page, nothing sent
   });
 
@@ -631,7 +631,7 @@ test.describe("UI (no model calls)", () => {
     const screen = page.locator("#tBody .tpane:not([hidden]) .xterm-rows");
     await expect(screen).toContainText("$", { timeout: 10_000 }); // prompt is up
     await page.keyboard.type("echo T_$((40+2)) $PWD\n");
-    await expect(screen).toContainText(/T_42 \/home\/.*claude-sdk-app/);
+    await expect(screen).toContainText(`T_42 ${process.cwd()}`);
 
     // shell keys stay in the shell: Ctrl+K does not open the session search
     await page.keyboard.press("Control+k");
@@ -981,6 +981,7 @@ test("an open tab offers a reload when the app's files change", async ({ page })
 });
 
 test("page loads its split scripts without console errors", async ({ page }) => {
+  await page.route("**/instances.json", (r) => r.fulfill({ json: {} })); // optional local file, 404 without it
   const errs: string[] = [];
   page.on("pageerror", (e) => errs.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); });
