@@ -175,6 +175,8 @@ const MONKEY_SVG = `<svg class="monkey-svg" viewBox="0 0 120 120" fill="none" xm
 function monkeyHTML(st, size = 56) {
   const s = MONKEY_STATES.has(st) ? st : "idle";
   const px = Number(size) || 56;
+  const logo = window.AGENT && window.AGENT.logo;
+  if (logo) return `<img class="monkey agent-logo" data-state="${s}" src="${esc(logo)}" width="${px}" height="${px}" alt="">`;
   return `<span class="monkey" data-state="${s}" style="width:${px}px;height:${px}px">${MONKEY_SVG}</span>`;
 }
 

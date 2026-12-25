@@ -43,3 +43,20 @@ test("custom agent name is escaped in the page", () => {
   expect(out).toContain('placeholder="Ask &lt;b&gt;&amp;&quot;"');
   expect(out).not.toContain("<b>");
 });
+
+test("local agent logo route is 404 when AGENT_LOGO is unset", async () => {
+  const route = routes.find((r) => r.method === "GET" && r.match === "/agent-logo");
+  if (!route) throw new Error("no /agent-logo route");
+  let status = 0;
+  const res = {
+    writeHead(code: number) {
+      status = code;
+      return this;
+    },
+    end() {
+      return this;
+    },
+  } as unknown as ServerResponse;
+  await route.handle({ headers: {} } as unknown as IncomingMessage, res, new URL("http://localhost/agent-logo"));
+  expect(status).toBe(404);
+});

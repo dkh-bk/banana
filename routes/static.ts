@@ -2,11 +2,11 @@
 import { readFile, readdir, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { extname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { json, type Route } from "../lib/http.js";
-import { AGENT, type AgentConfig } from "../lib/agent-config.js";
+import { AGENT, AGENT_LOGO_FILE, type AgentConfig } from "../lib/agent-config.js";
 
 // Serve a file with an ETag (mtime + size): a revalidating reload gets 304s instead of every byte again.
 // Text is gzipped once per file version and kept in memory (the app's own files are small).
@@ -29,6 +29,14 @@ export async function serve(req: IncomingMessage, res: ServerResponse, file: URL
 
 const page = new URL("../public/index.html", import.meta.url);
 const loginPage = new URL("../public/login.html", import.meta.url);
+const LOGO_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  ".gif": "image/gif",
+};
 
 const htmlEsc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -79,6 +87,16 @@ export const routes: Route[] = [
   } },
   { method: "GET", match: "/login.html", handle: async (req, res, url) => {
     await serve(req, res, loginPage, "text/html; charset=utf-8", "no-cache");
+  } },
+  // Local AGENT_LOGO image, served with an ETag; unsupported extensions and missing files are 404.
+  { method: "GET", match: "/agent-logo", handle: async (req, res, url) => {
+    const type = AGENT_LOGO_FILE ? LOGO_TYPES[extname(AGENT_LOGO_FILE).toLowerCase()] : undefined;
+    if (!AGENT_LOGO_FILE || !type) return json(res, 404, { error: "Not found" });
+    try {
+      await serve(req, res, pathToFileURL(AGENT_LOGO_FILE), type, "no-cache");
+    } catch {
+      json(res, 404, { error: "Not found" });
+    }
   } },
   // HTML mockups shown to the user before a UI feature is planned (docs/mockups/<name>.html).
   { method: "GET", match: (p) => /^\/mockups\/[a-z0-9-]+\.html$/.test(p), handle: async (req, res, url) => {
