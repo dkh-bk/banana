@@ -659,7 +659,7 @@ $("envSwitch")?.addEventListener("click", (e) => {
   switchEnv(btn.dataset.env);
 });
 // Transcript user messages that the CLI wrote, not the user, are tagged text. Render them the way they appeared:
-// a local slash command (/mcp, /compact…) as typed with its output as Banana's reply, `!` shell mode as the command
+// a local slash command (/mcp, /compact…) as typed with its output as the agent's reply, `!` shell mode as the command
 // and a code block, background task notifications and peer hand-backs as small notes, the compact summary folded,
 // and anything meant only for the model (meta messages, caveats, system reminders, IDE context) hidden.
 const MODEL_ONLY = /<(system-reminder|ide_opened_file|ide_selection|ide_diagnostics|artifact-view-context)\b[^>]*>[\s\S]*?<\/\1>|<artifact-content-authored-by-others\/>/g;

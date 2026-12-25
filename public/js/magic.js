@@ -9,7 +9,7 @@ const EASE = "cubic-bezier(.2,.8,.2,1)";
 // Hidden tab: pause every infinite CSS animation (see html.page-hidden in app.css).
 document.addEventListener("visibilitychange", () => document.documentElement.classList.toggle("page-hidden", document.hidden));
 
-// ---------- composer aura: colored ring that follows Banana's state ----------
+// ---------- composer aura: colored ring that follows the agent's state ----------
 const AURA_OF = { thinking: "think", reading: "tool", editing: "tool", bash: "tool", web: "tool", subagent: "tool", permission: "perm", error: "error", done: "done" };
 const auraEl = document.createElement("span");
 auraEl.className = "aura";
