@@ -103,6 +103,20 @@ test.describe("UI (no model calls)", () => {
     expect(await read()).toBe("Run:\n\n```\nnpm run logout\n```");
   });
 
+  test("rewind popup keeps its counts on one line and Cancel inside", async ({ page }) => {
+    await page.route("**/rewind", (r) => r.fulfill({ json: { files: { canRewind: true, filesChanged: ["/tmp/a.ts"], insertions: 2, deletions: 1 } } }));
+    await page.goto("/");
+    await page.waitForFunction("connects > 0 && !syncing");
+    await page.evaluate(`state.sessionId = "00000000-0000-4000-8000-00000000e2e7"; addUser("hello", [], "00000000-0000-4000-8000-00000000e2e8"); openRw(document.querySelector("#wrap > .user"));`);
+    const pop = page.locator(".rwpop");
+    const add = (await pop.locator(".add").boundingBox())!, del = (await pop.locator(".del").boundingBox())!;
+    expect(Math.abs(add.y - del.y)).toBeLessThan(2);
+    const box = (await pop.boundingBox())!, cancel = (await pop.getByRole("button", { name: "Cancel" }).boundingBox())!;
+    expect(cancel.y).toBeGreaterThan(del.y);
+    expect(cancel.x).toBeGreaterThanOrEqual(box.x);
+    expect(cancel.y + cancel.height).toBeLessThanOrEqual(box.y + box.height);
+  });
+
   test("renders draft block as copyable card", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto("/");

@@ -299,4 +299,29 @@ test.describe("Session Office plugin", () => {
       await request.put("/api/plugins/session-office", { data: { enabled: false } });
     }
   });
+
+  for (const [name, width] of [["next to a side panel", 1160], ["on a phone", 390], ["on a small phone", 360]] as const) {
+    test(`header buttons stay reachable with every plugin on, ${name}`, async ({ page, request }) => {
+      const ids = ["session-office", "seasonal-effects"];
+      for (const id of ids) await request.put(`/api/plugins/${id}`, { data: { enabled: true } });
+      try {
+        await page.setViewportSize({ width, height: 700 });
+        await page.goto("/");
+        await expect(page.locator("#pluginBtns button")).toHaveCount(2);
+        await page.waitForFunction("connects > 0 && !syncing");
+        if (width > 760) await page.locator("#termBtn").click();
+        // Set the title and measure in one step: a render in between would clear it.
+        const cut = await page.evaluate(() => {
+          document.getElementById("hTitle")!.textContent = "A long session title that needs room in the header";
+          const branch = document.getElementById("hBranch")!;
+          branch.hidden = false; branch.textContent = "main";
+          const right = document.querySelector("main")!.getBoundingClientRect().right;
+          return [...document.querySelectorAll<HTMLElement>("header button")].filter((b) => b.checkVisibility() && b.getBoundingClientRect().right > right).map((b) => b.title);
+        });
+        expect(cut).toEqual([]);
+      } finally {
+        for (const id of ids) await request.put(`/api/plugins/${id}`, { data: { enabled: false } });
+      }
+    });
+  }
 });

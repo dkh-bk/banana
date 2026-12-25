@@ -32,7 +32,7 @@ function paintRw(files, err) {
       <button type="button" class="btn primary" data-k="both"${code}>Restore code and conversation</button>
       <button type="button" class="btn" data-k="convo">Restore conversation only</button>
       <button type="button" class="btn" data-k="code"${code}>Restore code only</button>
-      <button type="button" class="btn ghost" data-k="cancel">Cancel</button>
+      <button type="button" class="btn quiet" data-k="cancel">Cancel</button>
     </div>${err ? `<div class="err">✗ ${esc(err)}</div>` : ""}`;
   rwPop._files = files;
 }

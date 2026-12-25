@@ -238,7 +238,12 @@ header .ic, header .pbtn svg { width: 22px; height: 22px; }
 header .cwd { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #hTitle { color: var(--text); font-size: 14px; font-weight: 600; text-align: center; white-space: nowrap; }
 #hTitle:not(:empty) { min-width: 30%; }
-@container (max-width: 620px) { header:has(#hTitle:not(:empty)) .cwd { display: none; } }
+@container (max-width: 620px) { header:has(#hTitle:not(:empty)) .cwd { display: none; } #hTitle:not(:empty) { min-width: 0; } }
+/* very narrow: the buttons come first; plugin buttons scroll sideways when even they do not fit */
+@container (max-width: 420px) {
+  header:has(#hTitle:not(:empty)) #hBranch { display: none; }
+  header > #pluginBtns { flex-shrink: 1; min-width: 44px; overflow-x: auto; scrollbar-width: none; }
+}
 .inst-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
   color: var(--inst); background: color-mix(in srgb, var(--inst) 12%, transparent); border: 1px solid color-mix(in srgb, var(--inst) 35%, transparent); white-space: nowrap; }
 .inst-badge .inst-ic { font-size: 13px; line-height: 1; }
@@ -512,7 +517,7 @@ html[data-theme="dark"] .tool:hover { box-shadow: 0 6px 18px rgba(0, 0, 0, .26);
 .tool pre.in { max-height: 220px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .tool pre.out { max-height: 320px; color: var(--muted); }
 .tool.denied pre.out { color: var(--bad); }
-.add { background: var(--add); display: block; } .del { background: var(--del); display: block; }
+pre .add { background: var(--add); display: block; } pre .del { background: var(--del); display: block; }
 
 .btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .btn { border-radius: var(--r-sm); padding: 6px 14px; font-size: 13.5px; cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--text); transition: background .15s var(--ease), border-color .15s var(--ease); }
@@ -1405,7 +1410,7 @@ main.dropping::after { content: "Drop files to attach"; position: absolute; inse
 .rw-files span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rw-opts { display: flex; flex-direction: column; gap: 6px; }
 .rw-opts .btn { text-align: left; min-height: 34px; }
-.rw-opts .btn.ghost { border-color: transparent; color: var(--muted); }
+.rw-opts .btn.quiet { border-color: transparent; color: var(--muted); }
 .rwpop .err { margin-top: 8px; }
 .rwmark { align-self: center; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); padding: 2px 10px; border: 1px dashed var(--line); border-radius: var(--r-pill); }
 .toast { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 90; display: inline-flex; align-items: center; gap: 8px;
@@ -1787,6 +1792,7 @@ details.sysnote { display: block; }
 .qc-dock > * { pointer-events: auto; }
 @container (max-width: 960px) {
   .qc-dock { right: 14px; bottom: 118px; }
+  .qc-dock:not(.qc-moved) .qc-pop { max-height: calc(100dvh - 200px); } /* 118 below + button and gap + 8 above */
 }
 /* dragged monkey (quick-chat.js placeDock): anchored to its nearest corner, chat opens towards the free side */
 .qc-dock.qc-moved { left: var(--qc-l); right: var(--qc-r); top: var(--qc-t); bottom: var(--qc-b); }

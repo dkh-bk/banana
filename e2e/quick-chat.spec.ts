@@ -122,6 +122,16 @@ test.describe("Quick Chat (Monkey Assistant)", () => {
     await expect(page.locator("#qcEnvBar .qc-seg")).toBeVisible();
   });
 
+  for (const [width, height] of [[1160, 600], [1500, 600]]) {
+    test(`popup stays inside a ${width}x${height} window`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      await page.locator("#qcFab").click();
+      await expect(page.locator("#qcPop")).toBeVisible();
+      await expect.poll(async () => (await page.locator("#qcPop").boundingBox())!.y).toBeGreaterThanOrEqual(0);
+    });
+  }
+
   test("drag-resizes popup from top-left corner, persists size, and resets on double-click", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/");
