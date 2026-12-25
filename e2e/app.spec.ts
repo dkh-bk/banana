@@ -553,6 +553,11 @@ test.describe("UI (no model calls)", () => {
     await expect(page.locator('#fCode .fmd h1 img[src^="/files/raw"]')).toBeVisible();
     const cleaned = await page.evaluate(() => (window as any).safeHtml('<img src=x onerror="alert(1)"><script>alert(1)</script><a href="javascript:alert(1)" onclick="x()">y</a>', "a.md"));
     expect(cleaned).not.toMatch(/onerror|onclick|<script|javascript:/);
+    // markdown images: relative src from the project, a badge wrapped in a link, plain text in chat (no sanitizer)
+    const imgs = await page.evaluate(() => (window as any).md('![logo](public/icons/icon-192.png) [![MIT](https://img.shields.io/badge/MIT-x)](https://example.com)', false, (h: string) => (window as any).safeHtml(h, "README.md")));
+    expect(imgs).toMatch(/<img src="\/files\/raw\?[^"]*path=public%2Ficons%2Ficon-192\.png" alt="logo">/);
+    expect(imgs).toMatch(/<a href="https:\/\/example\.com"[^>]*><img src="https:\/\/img\.shields\.io\/badge\/MIT-x" alt="MIT">/);
+    expect(await page.evaluate(() => (window as any).md("![x](a.png)"))).not.toContain("<img");
     await page.locator('#fMode [data-v="source"]').click();
     await expect(page.locator("#fCode .gut")).toBeVisible();
     await expect(page.locator('#fMode [data-v="source"]')).toHaveClass(/on/);

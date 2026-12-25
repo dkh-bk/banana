@@ -393,9 +393,12 @@ function fileTarget(target) {
 }
 
 // Tiny safe markdown renderer: everything is escaped first, then a limited set of syntax is turned into tags.
-function mdInline(t) {
+// rawHtml (file preview only): markdown images become <img> passed through it; without it they stay text.
+function mdInline(t, rawHtml = null) {
   const codes = [];
   t = t.replace(/`([^`\n]+)`/g, (_, c) => (codes.push(c), `\u0000c${codes.length - 1}\u0000`));
+  const imgs = [];
+  if (rawHtml) t = t.replace(/!\[([^\]]*)\]\(([^\s()\u0000]+)(?:\s+"[^"]*")?\)/g, (_, alt, src) => (imgs.push(rawHtml(`<img src="${esc(src)}" alt="${esc(alt)}">`)), `\u0000i${imgs.length - 1}\u0000`));
   const fileLinks = [];
   t = t.replace(/\[([^\]]+)\]\((file:\/\/[^\s)]+)\)/g, (_, label, url) => {
     fileLinks.push({ label, url });
@@ -459,6 +462,7 @@ function mdInline(t) {
     return `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.text)}</a>`;
   });
 
+  t = t.replace(/\u0000i(\d+)\u0000/g, (_, i) => imgs[+i]);
   return t.replace(/\u0000c(\d+)\u0000/g, (_, i) => {
     const c = codes[+i];
     if (/^https?:\/\/\S+$/.test(c)) {
@@ -510,7 +514,7 @@ function md(src, top = false, rawHtml = null) {
       const buf = []; while (i < L.length && L[i].trim()) buf.push(L[i++]);
       out.push(rawHtml(buf.join("\n")));
     }
-    else if ((m = l.match(/^(#{1,6})\s+(.*)$/))) { const n = Math.min(4, m[1].length); out.push(`<h${n}>${mdInline(m[2])}</h${n}>`); i++; }
+    else if ((m = l.match(/^(#{1,6})\s+(.*)$/))) { const n = Math.min(4, m[1].length); out.push(`<h${n}>${mdInline(m[2], rawHtml)}</h${n}>`); i++; }
     else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) {
       out.push("<hr>");
       if (top) hrList.push({ outIdx: out.length - 1, lineIdx: i });
@@ -518,12 +522,12 @@ function md(src, top = false, rawHtml = null) {
     } else if (isRow(l) && isSep(L[i + 1])) {
       const head = cells(l); i += 2; const rows = [];
       while (i < L.length && isRow(L[i]) && L[i].trim()) rows.push(cells(L[i++]));
-      out.push(`<div class="tbl"><table><thead><tr>${head.map((c) => `<th>${mdInline(c)}</th>`).join("")}</tr></thead><tbody>${
-        rows.map((r) => `<tr>${head.map((_, k) => `<td>${mdInline(r[k] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+      out.push(`<div class="tbl"><table><thead><tr>${head.map((c) => `<th>${mdInline(c, rawHtml)}</th>`).join("")}</tr></thead><tbody>${
+        rows.map((r) => `<tr>${head.map((_, k) => `<td>${mdInline(r[k] ?? "", rawHtml)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
     } else if (l.startsWith(">")) {
       const buf = []; while (i < L.length && L[i].startsWith(">")) buf.push(L[i++].replace(/^>\s?/, ""));
       const raw = buf.join("\n");
-      out.push(`<blockquote data-raw="${esc(raw)}"><button class="cp" title="Copy">${icon("copy", 14)}</button>${md(raw)}</blockquote>`);
+      out.push(`<blockquote data-raw="${esc(raw)}"><button class="cp" title="Copy">${icon("copy", 14)}</button>${md(raw, false, rawHtml)}</blockquote>`);
     } else if ((m = l.match(item))) {
       const ordered = /\d/.test(m[2]), base = m[1].length, buf = [];
       while (i < L.length && (L[i].match(item) || (L[i].trim() && /^\s{2,}/.test(L[i]))) ) buf.push(L[i++]);
@@ -535,12 +539,12 @@ function md(src, top = false, rawHtml = null) {
         else if (items.length) items.at(-1).sub.push(b.slice(Math.min(base + 2, b.length - b.trimStart().length)));
       }
       const tag = ordered ? "ol" : "ul";
-      out.push(`<${tag}>${items.map((it) => `<li>${mdInline(it.t)}${it.sub.length ? md(it.sub.join("\n")) : ""}</li>`).join("")}</${tag}>`);
+      out.push(`<${tag}>${items.map((it) => `<li>${mdInline(it.t, rawHtml)}${it.sub.length ? md(it.sub.join("\n"), false, rawHtml) : ""}</li>`).join("")}</${tag}>`);
     } else {
       const buf = [];
       while (i < L.length && L[i].trim() && !/^\s*(```|~~~|#{1,6}\s|>)/.test(L[i]) && !L[i].match(item) && !(isRow(L[i]) && isSep(L[i + 1]))) buf.push(L[i++]);
       if (!buf.length) buf.push(L[i++]);
-      out.push(`<p>${buf.map(mdInline).join("<br>")}</p>`);
+      out.push(`<p>${buf.map((b) => mdInline(b, rawHtml)).join("<br>")}</p>`);
     }
   }
   if (top && hrList.length >= 2) {
