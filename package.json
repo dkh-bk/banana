@@ -1,0 +1,36 @@
+{
+  "name": "banana",
+  "version": "1.0.0",
+  "description": "A self-hosted web and mobile UI for Claude Code, built on the Claude Agent SDK",
+  "scripts": {
+    "start": "tsx index.ts",
+    "web": "tsx server.ts",
+    "e2e": "playwright test",
+    "update": "systemctl --user restart claude-sdk-web",
+    "logout": "tsx scripts/auth-reset.ts"
+  },
+  "keywords": [
+    "claude",
+    "claude-agent-sdk",
+    "claude-code",
+    "web-ui",
+    "pwa",
+    "ai-agent"
+  ],
+  "author": "dkh-bk",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.357",
+    "node-pty": "^1.1.0",
+    "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.6",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "repository": "https://github.com/dkh-bk/banana"
+}

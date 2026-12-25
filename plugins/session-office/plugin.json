@@ -1,0 +1,9 @@
+{
+  "id": "session-office",
+  "name": "Session Office",
+  "description": "Watch each session as a little 3D office: the monkey mascot walks between desk, files, terminal and window as tools run.",
+  "version": "1.0.0",
+  "scripts": ["office.js"],
+  "styles": ["office.css"],
+  "defaultEnabled": false
+}

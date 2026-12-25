@@ -1,0 +1,9 @@
+{
+  "id": "hello",
+  "name": "Hello",
+  "description": "Test plugin for e2e",
+  "version": "1.0.0",
+  "scripts": ["hello.js"],
+  "styles": ["hello.css"],
+  "defaultEnabled": false
+}

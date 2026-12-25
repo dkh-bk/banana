@@ -1,0 +1,111 @@
+/* Subtle overlay: derived from the app's tokens, never in the way of a click. */
+.snow-effect {
+  --snow: color-mix(in srgb, var(--accent-blue) 45%, var(--card));
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+html[data-theme="dark"] .snow-effect {
+  --snow: color-mix(in srgb, var(--accent-blue) 60%, var(--text));
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .snow-effect { --snow: color-mix(in srgb, var(--accent-blue) 60%, var(--text)); }
+}
+
+.snow-effect .flake {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: var(--snow);
+  opacity: var(--o);
+  animation: seSnowFall var(--d) linear var(--delay) infinite;
+  will-change: transform;
+}
+
+@keyframes seSnowFall {
+  from { transform: translate3d(0, -24px, 0); }
+  to { transform: translate3d(var(--drift), 105vh, 0); }
+}
+
+.tet-effect {
+  --petal: color-mix(in srgb, var(--accent-pink) 55%, var(--card));
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+html[data-theme="dark"] .tet-effect {
+  --petal: color-mix(in srgb, var(--accent-pink) 70%, var(--text));
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .tet-effect { --petal: color-mix(in srgb, var(--accent-pink) 70%, var(--text)); }
+}
+
+.tet-effect .petal {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  width: calc(var(--s) * 2);
+  height: var(--s);
+  border-radius: 60% 0 60% 0;
+  background: var(--petal);
+  opacity: var(--o);
+  animation: seTetFall var(--d) linear var(--delay) infinite;
+  will-change: transform;
+}
+.tet-effect .petal:nth-child(even) { background: color-mix(in srgb, var(--accent) 55%, var(--card)); }
+html[data-theme="dark"] .tet-effect .petal:nth-child(even) {
+  background: color-mix(in srgb, var(--accent) 60%, var(--text));
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .tet-effect .petal:nth-child(even) { background: color-mix(in srgb, var(--accent) 60%, var(--text)); }
+}
+
+@keyframes seTetFall {
+  0% { transform: translate3d(0, -24px, 0) rotate(0deg); }
+  50% { transform: translate3d(calc(var(--drift) * -1), 52vh, 0) rotate(180deg); }
+  100% { transform: translate3d(var(--drift), 105vh, 0) rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow-effect .flake {
+    top: var(--y);
+    left: var(--x);
+    opacity: 0.28;
+    animation: none;
+  }
+  .tet-effect .petal {
+    top: var(--y);
+    left: var(--x);
+    opacity: 0.28;
+    animation: none;
+  }
+}
+
+.se-view { max-width: 440px; display: grid; gap: 18px; }
+.se-view h4 { margin: 0 0 8px; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.se-view .seg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.se-view .seg-btn svg { width: 14px; height: 14px; }
+.se-music { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; cursor: pointer; }
+.se-music input { flex: none; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); }
+.se-music small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; line-height: 1.5; }
+.se-music.off { opacity: .5; cursor: default; }
+.se-track {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--text);
+  background: var(--hover); border-radius: var(--r-pill); padding: 3px 10px;
+}
+.se-track .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 10px; }
+.se-track .eq i { width: 2px; background: var(--accent); border-radius: 1px; animation: seEq 1s ease-in-out infinite; }
+.se-track .eq i:nth-child(2) { animation-delay: -.3s; }
+.se-track .eq i:nth-child(3) { animation-delay: -.6s; }
+@keyframes seEq { 0%, 100% { height: 3px; } 50% { height: 10px; } }
+@media (prefers-reduced-motion: reduce) { .se-track .eq i { animation: none; height: 6px; } }
+.se-track.mine { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.se-view .hint { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 0; }
+.se-view code { font: 11.5px "Geist Mono", ui-monospace, monospace; background: var(--code); padding: 1px 5px; border-radius: 4px; }

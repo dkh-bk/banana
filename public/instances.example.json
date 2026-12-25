@@ -1,0 +1,4 @@
+{
+  "claude.example.com": { "key": "work", "label": "Work", "icon": "🏢", "color": "#d97757" },
+  "claude-home.example.com": { "key": "home", "label": "Home", "icon": "🏠", "color": "#3f9b5a" }
+}

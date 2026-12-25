@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Banana</title>
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="stylesheet" href="/vendor/highlight.css">
+<script src="/vendor/highlight.min.js" defer></script>
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=4">
+<link rel="apple-touch-icon" href="/icons/icon-180.png?v=4">
+<meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Banana">
+<script>
+try {
+  var t = localStorage.getItem("theme");
+  if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  var a = localStorage.getItem("accent");
+  if (a && ["blue", "violet", "green", "pink"].indexOf(a) !== -1) document.documentElement.dataset.accent = a;
+} catch (_) {}
+</script>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<aside>
+  <div class="brand">
+    <span class="brand-id"><img src="/icons/icon-192.png?v=4" alt=""><span class="brand-name">Banana</span></span>
+    <div class="env-switch" id="envSwitch" role="radiogroup" aria-label="Environment">
+      <button type="button" class="env-btn active" data-env="claude" role="radio" aria-checked="true" aria-label="Environment: Claude" title="Claude"><span class="env-ic" data-env-icon="claude" data-size="18"></span></button>
+      <button type="button" class="env-btn" data-env="agy" role="radio" aria-checked="false" aria-label="Environment: agy" title="Antigravity (agy)"><span class="env-ic" data-env-icon="agy" data-size="18"></span></button>
+      <button type="button" class="env-btn" data-env="go" role="radio" aria-checked="false" aria-label="Environment: Go" title="Go (claude-go, OpenCode Go plan)"><span class="env-ic" data-env-icon="go" data-size="18"></span></button>
+    </div>
+  </div>
+  <button class="new" id="newBtn"><i data-icon="plus"></i> New session</button>
+  <button class="search" id="searchBtn" type="button"><span><i data-icon="search"></i> Search sessions</span><kbd>Ctrl K</kbd></button>
+  <div class="projects" id="projects"></div>
+  <div class="meta">
+    <div>Session <b class="mono" id="sid">new</b></div>
+    <div>This view: <b id="turns">0</b> turns · <b id="cost">$0.0000</b></div>
+    <div id="mUsage"></div>
+    <div id="ctxRow" title="Context window used, measured against the auto-compact limit">Context: <b id="ctx">–</b></div>
+  </div>
+  <div class="acct">
+    <button type="button" class="who more" id="acctBtn" title="Account"><span class="av" id="acctAv">?</span><span class="nm" id="acctNm">…</span></button>
+    <button type="button" class="gear" id="gearBtn" title="Settings" aria-label="Settings"><i data-icon="settings"></i></button>
+  </div>
+  <div id="sResize" title="Drag to resize · double-click to reset"></div>
+</aside>
+<div id="scrim"></div>
+
+<main>
+  <header>
+    <button type="button" class="hbtn" id="menuBtn" title="Sessions" aria-label="Sessions"><i data-icon="panel-left"></i></button>
+    <span class="henv" id="hEnv"></span>
+    <span class="cwd mono" id="hCwd">…</span>
+    <span class="pill" id="hBranch" hidden></span>
+    <span class="grow" id="hTitle"></span>
+    <span class="pill" id="hMode"></span>
+    <div id="pluginBtns"></div>
+    <button type="button" class="pbtn" id="termBtn" title="Terminal (Ctrl+`)" aria-label="Terminal" hidden><i data-icon="square-terminal"></i></button>
+    <button type="button" class="pbtn" id="filesBtn" title="Files (Ctrl+Shift+E)" aria-label="Files"><i data-icon="folder"></i></button>
+    <button type="button" class="pbtn" id="scBtn" title="Side chat (Ctrl+;)" aria-label="Side chat"><i data-icon="message-square"></i></button>
+    <button type="button" class="hbtn" id="hNew" title="New session" aria-label="New session"><i data-icon="plus"></i></button>
+  </header>
+
+  <div id="room" hidden></div>
+  <div id="log"><div class="wrap" id="wrap"></div></div>
+
+  <section id="pluginView" hidden>
+    <div class="pv-head">
+      <span class="pv-title" id="pluginViewTitle"></span>
+      <button type="button" class="pbtn" id="pluginViewClose" title="Close view (Esc)" aria-label="Close view"><i data-icon="x"></i></button>
+    </div>
+    <div class="pv-body" id="pluginViewBody"></div>
+  </section>
+
+  <form id="form">
+    <div class="updbar" id="updBar" hidden><span>A new version of the app is available.</span><button type="button" class="btn primary" id="updReload">Reload</button><button type="button" class="updx" id="updClose" title="Dismiss" aria-label="Dismiss"><i data-icon="x"></i></button></div>
+    <div class="extnote" id="extNote" hidden></div>
+    <div id="queueBox" hidden></div>
+    <div class="go-note" id="goNote" hidden></div>
+    <div class="nextrow" id="nextRow" hidden></div>
+    <button type="button" class="sc-pill" id="scPill" hidden></button>
+    <div class="box" id="box">
+      <div class="attach" id="attach"></div>
+      <div class="pop slashpop" id="slashPop" hidden></div>
+      <div class="pop slashpop atpop" id="atPop" hidden></div>
+      <div class="turn-status" id="turnStatus" hidden>
+        <span class="turn-monkey" id="turnMonkey"></span>
+        <span class="turn-label" id="turnLabel"></span>
+        <span class="turn-time mono" id="turnTime">00:00</span>
+      </div>
+      <div id="handoffChip" hidden></div>
+      <div class="rvbar" id="rvBar" hidden>
+        <span class="rv-token" id="rvToken"></span>
+        <span class="rv-chips" id="rvChips"></span>
+      </div>
+      <div class="ta-wrap">
+        <div class="ghost" id="ghost" aria-hidden="true" hidden></div>
+        <textarea id="prompt" rows="2" placeholder="Ask Banana" autofocus></textarea>
+      </div>
+      <div class="bar">
+        <button type="button" class="chip" id="attachBtn" title="Attach images or text files (or paste / drop them)" aria-label="Attach images or text files (or paste / drop them)"><i data-icon="paperclip"></i></button>
+        <input type="file" id="fileInput" multiple hidden>
+        <div class="popwrap">
+          <button type="button" class="chip" id="projBtn" title="Working folder"><i data-icon="folder"></i> …</button>
+          <div class="pop" id="projPop" hidden></div>
+        </div>
+        <select class="chip" id="mode" title="Permission mode (Shift+Tab)">
+          <option value="auto">Auto</option>
+          <option value="default">Manual</option>
+          <option value="acceptEdits">Accept edits</option>
+          <option value="plan">Plan mode</option>
+          <option value="bypassPermissions">Bypass permissions</option>
+        </select>
+        <!-- hidden selects hold the values; the chip + popover below is the UI (like Claude Code) -->
+        <select id="model" hidden>
+          <option value="opus">Opus 5.6</option>
+          <option value="sonnet">Sonnet 5.6</option>
+          <option value="claude-fable-5-2">Fable 5.2</option>
+          <option value="haiku">Haiku 5.5</option>
+        </select>
+        <select id="effort" hidden>
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+          <option value="xhigh">Extra</option>
+          <option value="max">Max</option>
+        </select>
+        <div class="popwrap">
+          <button type="button" class="chip" id="modelBtn" title="Model and effort"></button>
+          <div class="pop mpop" id="modelPop" hidden></div>
+        </div>
+        <div class="popwrap">
+          <button type="button" class="chip" id="ctxRing" aria-label="Context usage" title="Context usage">
+            <span class="ctx-pill" aria-hidden="true"><span class="ctx-fill" id="ctxRingFg"></span></span>
+          </button>
+          <div class="pop upop cpop" id="ctxPop" hidden></div>
+        </div>
+        <div class="popwrap">
+          <button type="button" class="chip" id="usageRing" aria-label="Usage limits">
+            <svg class="ring-svg" viewBox="0 0 20 20" width="16" height="16">
+              <circle class="ring-bg" cx="10" cy="10" r="7.5" fill="none" stroke-width="2.2" />
+              <circle class="ring-fg" id="usageRingFg" cx="10" cy="10" r="7.5" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="47.12" stroke-dashoffset="47.12" transform="rotate(-90 10 10)" />
+            </svg>
+          </button>
+          <div class="pop upop" id="usagePop" hidden></div>
+        </div>
+        <span class="grow"></span>
+        <button type="button" class="chip mic" id="micBtn" aria-label="Voice input"><i data-icon="mic"></i></button>
+        <button class="send" id="send" aria-label="Send">Send ⏎</button>
+      </div>
+    </div>
+    <div class="hint">Enter send · Shift+Enter newline · Shift+Tab mode · hold Space voice · / commands · Esc stop · y / n / a answer a permission prompt</div>
+  </form>
+
+  <dialog id="takeoverDlg" aria-label="Take over this session?">
+    <div class="tk-dlg">
+      <h3>Take over this session?</h3>
+      <p>Banana closes the Claude CLI that has it open in a terminal (process <span id="takeoverPid"></span>), then you continue here.</p>
+      <ul>
+        <li>The conversation is kept: it is saved on disk.</li>
+        <li>Background jobs that CLI started (shells, agents) stop with it.</li>
+        <li>Back at that terminal, run <code id="takeoverResume"></code> to see everything done here.</li>
+      </ul>
+      <div class="btns">
+        <button type="button" class="btn" id="takeoverCancel">Cancel</button>
+        <button type="button" class="btn warn" id="takeoverGo">Close CLI and continue</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="qc-backdrop" id="qcBackdrop" hidden></div>
+  <div class="qc-dock" id="qcDock">
+    <section class="qc-pop" id="qcPop" aria-label="Quick Chat" hidden>
+      <div class="qc-rz qc-rz-l" data-qc-rz="l" title="Drag to resize · double-click to reset"></div>
+      <div class="qc-rz qc-rz-t" data-qc-rz="t" title="Drag to resize · double-click to reset"></div>
+      <div class="qc-rz qc-rz-tl" data-qc-rz="tl" title="Drag to resize · double-click to reset"></div>
+      <div class="qc-head">
+        <div class="qc-ava" id="qcAva"></div>
+        <div class="qc-title-col">
+          <div class="qc-title">Quick Chat</div>
+          <div class="qc-sub" id="qcSub">Temporary · empty folder</div>
+        </div>
+        <div class="qc-hbtns">
+          <button type="button" class="qc-ibtn" id="qcMin" title="Minimize (Alt+M)" aria-label="Minimize">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+          <button type="button" class="qc-ibtn danger" id="qcClose" title="Close and delete" aria-label="Close">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="qc-envbar" id="qcEnvBar"></div>
+
+      <div class="qc-body" id="qcBody">
+        <div class="qc-msgs" id="qcMsgs"></div>
+        <div class="qc-perms" id="qcPerms"></div>
+        <div class="qc-status" id="qcStatus" hidden><span class="qc-spin"></span><span id="qcStatusTxt">Thinking…</span></div>
+      </div>
+
+      <div class="qc-foot">
+        <div class="qc-input-wrap">
+          <textarea class="qc-ta" id="qcInput" rows="1" placeholder="Ask a quick question…"></textarea>
+          <button type="button" class="qc-send" id="qcSend" aria-label="Send"></button>
+        </div>
+      </div>
+
+      <div class="qc-confirm" id="qcConfirm" hidden>
+        <div class="qc-confirm-card">
+          <b id="qcConfirmTitle">Close &amp; delete quick chat?</b>
+          <p id="qcConfirmTxt">This temporary session will be permanently deleted.</p>
+          <button type="button" class="qc-confirm-link" id="qcKeepOpen">Keep &amp; open in main view →</button>
+          <div class="qc-confirm-btns">
+            <button type="button" class="qc-btn" id="qcCancelClose">Cancel</button>
+            <button type="button" class="qc-btn qc-danger" id="qcConfirmDel">Delete &amp; close</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <button type="button" class="qc-fab" id="qcFab" title="Quick Chat (Alt+M)" aria-label="Quick Chat">
+      <span class="qc-fab-mk" id="qcFabMk"></span>
+      <span class="qc-dot" id="qcDot" hidden></span>
+    </button>
+  </div>
+</main>
+
+<div id="side" hidden>
+<div id="fResize" title="Drag to resize"></div>
+<section id="term" hidden aria-label="Terminal">
+  <div class="fhead"><span>Terminal</span><div class="ttabs" id="tTabs"></div>
+    <button type="button" class="pbtn" id="tNew" title="New terminal" aria-label="New terminal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button type="button" class="pbtn" id="tMax" title="Maximize" aria-label="Maximize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
+    <button type="button" class="pbtn" id="tClose" title="Hide (Ctrl+`) — shells keep running" aria-label="Hide terminal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="tbody" id="tBody"></div>
+</section>
+<div id="tResize" title="Drag to resize"></div>
+<section id="files" hidden aria-label="Files">
+  <div class="fhead"><span>Files</span><span class="grow"></span>
+    <button type="button" class="pbtn" id="fRefresh" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+    <button type="button" class="pbtn" id="fMax" title="Maximize" aria-label="Maximize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
+    <button type="button" class="pbtn" id="fClose" title="Close (Ctrl+Shift+E)" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="fbody">
+    <div class="fview">
+      <div class="ftabs" id="fTabs"></div>
+      <div class="fcrumb mono" id="fCrumb" hidden></div>
+      <div class="fcode" id="fCode"></div>
+    </div>
+    <div id="ftResize" title="Drag to resize, double-click to reset"></div>
+    <div class="ftree">
+      <div class="ffilter"><input id="fq" placeholder="Filter files…" autocomplete="off" spellcheck="false"><button type="button" id="fqClear" title="Clear" aria-label="Clear" hidden><i data-icon="x"></i></button></div>
+      <div class="flist" id="fTree" role="tree"></div>
+    </div>
+  </div>
+</section>
+<section id="sidechat" hidden aria-label="Side chat">
+  <div class="fhead sc-head">
+    <div class="stabs" id="sTabs"></div>
+    <button type="button" class="pbtn" id="sMax" title="Maximize" aria-label="Maximize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
+    <button type="button" class="pbtn" id="sMin" title="Hide (Ctrl+;), chats keep running" aria-label="Hide side chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+  </div>
+  <div class="sc-body">
+    <div class="fork" id="sFork" hidden></div>
+    <div class="sc-empty" id="sEmpty" hidden></div>
+    <div class="sc-tabs" id="sLogs"></div>
+  </div>
+  <div class="sc-cmp">
+    <textarea id="sPrompt" rows="1" placeholder="Ask anything about this session"></textarea>
+    <div class="row">
+      <span class="grow"></span>
+      <button type="button" class="sc-send" id="sSend" aria-label="Send"></button>
+    </div>
+  </div>
+</section>
+<section id="notes" hidden aria-label="Participant notes">
+  <div class="fhead sc-head"><span class="mr-nhead" id="nHead"></span><span class="grow"></span>
+    <button type="button" class="pbtn" id="nClose" title="Close" aria-label="Close notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="mr-meta" id="nMeta"></div>
+  <div class="sc-body mr-nbody" id="nBody"></div>
+  <div class="sc-cmp">
+    <textarea id="nPrompt" rows="1"></textarea>
+    <div class="row"><span class="mr-nchip" id="nChip"></span><span class="grow"></span><button type="button" class="sc-send" id="nSend" aria-label="Send"></button></div>
+  </div>
+</section>
+</div>
+
+<dialog id="dirDlg">
+  <div class="dlg-head">Open folder</div>
+  <div class="crumbs" id="crumbs"></div>
+  <div class="dirs" id="dirs"></div>
+  <div class="dlg-foot">
+    <span class="grow mono" id="dirInfo"></span>
+    <button class="btn" type="button" id="dirCancel">Cancel</button>
+    <button class="btn primary" type="button" id="dirOpen">Open here</button>
+  </div>
+</dialog>
+
+<dialog id="setDlg" aria-label="Settings">
+  <div class="dlg-head">Settings</div>
+  <div class="set">
+    <div class="sec-ui">
+      <div class="sec-head">Appearance</div>
+      <div class="seg" role="radiogroup" aria-label="Theme" id="themeSeg">
+        <button type="button" class="seg-btn" data-val="light" role="radio" aria-checked="false" aria-label="Light">Light</button>
+        <button type="button" class="seg-btn" data-val="dark" role="radio" aria-checked="false" aria-label="Dark">Dark</button>
+        <button type="button" class="seg-btn" data-val="system" role="radio" aria-checked="false" aria-label="System">System</button>
+      </div>
+      <div class="swatches" role="radiogroup" aria-label="Accent color" id="accentSwatches">
+        <button type="button" class="swatch" data-accent="orange" role="radio" aria-checked="false" aria-label="Cam" title="Cam"></button>
+        <button type="button" class="swatch" data-accent="blue" role="radio" aria-checked="false" aria-label="Blue" title="Blue"></button>
+        <button type="button" class="swatch" data-accent="violet" role="radio" aria-checked="false" aria-label="Violet" title="Violet"></button>
+        <button type="button" class="swatch" data-accent="green" role="radio" aria-checked="false" aria-label="Green" title="Green"></button>
+        <button type="button" class="swatch" data-accent="pink" role="radio" aria-checked="false" aria-label="Pink" title="Pink"></button>
+      </div>
+    </div>
+    <label><input type="checkbox" id="setSound"><span>Sound when done<small>A soft blip when Banana finishes a reply; phones also buzz lightly.</small></span></label>
+    <label><input type="checkbox" id="setPush"><span>Notifications<small>Notify me when a session finishes responding while the app isn't open.</small></span></label>
+    <div id="setNote"></div>
+    <label><span>Voice input language<small id="setVoiceNote">Hold Space in an empty box, click <i data-icon="mic"></i>, or type /voice.</small></span><select class="chip" id="setVoiceLang"></select></label>
+    <div class="sec-plugins">
+      <div class="sec-head">Plugins</div>
+      <div id="pluginList"></div>
+    </div>
+    <div id="secAuth" class="sec-auth" hidden>
+      <div class="sec-head">Security</div>
+      <div class="auth-group">
+        <div class="auth-group-head">
+          <span>Passkeys</span>
+          <button type="button" class="btn btn-sm" id="authAddPasskeyBtn">Add passkey</button>
+        </div>
+        <div id="authPasskeysList" class="auth-items"></div>
+        <div id="authPasskeyNote" class="auth-note" hidden></div>
+      </div>
+      <div class="auth-group">
+        <div class="auth-group-head">
+          <span>Two-factor authentication (TOTP)</span>
+          <span id="authTotpStatus" class="auth-status-badge"></span>
+        </div>
+        <div id="authTotpBody"></div>
+        <div id="authTotpNote" class="auth-note" hidden></div>
+      </div>
+      <div class="auth-group">
+        <div class="auth-group-head">
+          <span>Signed-in sessions</span>
+        </div>
+        <div id="authSessionsList" class="auth-items"></div>
+        <div id="authSessionNote" class="auth-note" hidden></div>
+      </div>
+      <div class="auth-group auth-logout-group" id="authLogoutRow">
+        <button type="button" class="btn danger btn-block" id="authLogoutBtn">Sign out</button>
+      </div>
+    </div>
+  </div>
+  <div class="dlg-foot"><span class="grow"></span><button class="btn" type="button" id="setClose">Close</button></div>
+</dialog>
+
+<dialog id="searchDlg" aria-label="Search sessions">
+  <div class="sq-head"><input id="sq" placeholder="Search sessions…" autocomplete="off" spellcheck="false">
+    <button type="button" id="sqClose" title="Close (Esc)" aria-label="Close"><i data-icon="x"></i></button></div>
+  <div id="sqList"></div>
+  <div class="sq-foot"><span>Close <kbd>Esc</kbd></span><span>Move <kbd>↑</kbd><kbd>↓</kbd></span><span>Open <kbd>Enter</kbd></span></div>
+</dialog>
+
+<script src="/js/icons.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/plugins.js"></script>
+<script src="/js/instance.js"></script>
+<script src="/js/monkey.js"></script>
+<script src="/js/usagecard.js"></script>
+<script src="/js/sidebar.js"></script>
+<script src="/js/account.js"></script>
+<script src="/js/search.js"></script>
+<script src="/js/composer.js"></script>
+<script src="/js/slash.js"></script>
+<script src="/js/mention.js"></script>
+<script src="/js/review.js"></script>
+<script src="/js/side-chat.js"></script>
+<script src="/js/rewind.js"></script>
+<script src="/js/voice.js"></script>
+<script src="/js/events.js"></script>
+<script src="/js/next.js"></script>
+<script src="/js/magic.js"></script>
+<script src="/js/files.js"></script>
+<script src="/js/terminal.js"></script>
+<script src="/js/quick-chat.js"></script>
+<script src="/js/main.js"></script>
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");</script>
+</body>
+</html>

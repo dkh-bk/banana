@@ -1,0 +1,10 @@
+{
+  "id": "seasonal-effects",
+  "name": "Seasonal Effects",
+  "description": "Subtle seasonal effects: snowfall and Tet petals, with optional music. Pick one from the header button, or Off to remove it completely.",
+  "version": "1.1.0",
+  "scripts": ["seasonal-effects.js"],
+  "styles": ["seasonal-effects.css"],
+  "media": ["snow.mp3", "tet.mp3"],
+  "defaultEnabled": false
+}

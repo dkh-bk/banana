@@ -1,0 +1,16 @@
+{
+  "data": [
+    { "id": "deepseek-v4.1-flash" },
+    { "id": "deepseek-v4-pro" },
+    { "id": "deepseek-v4.1-flash-fast" },
+    { "id": "glm-5.4" },
+    { "id": "kimi-k3.1-pro" },
+    { "id": "qwen4-max" },
+    { "id": "claude-haiku-5-5" },
+    { "id": "iceman-contributor-free" },
+    { "id": "subq-savant-1.4-free" },
+    { "id": "text-embedding-3-small" },
+    { "id": "qwen3-embedding-8b" },
+    { "id": "gemini-embedding-2" }
+  ]
+}

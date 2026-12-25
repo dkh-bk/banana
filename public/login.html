@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Sign in – Banana</title>
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=4">
+<link rel="apple-touch-icon" href="/icons/icon-180.png?v=4">
+<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1f1f1f" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Banana">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="login-body">
+  <div class="login-card">
+    <div class="brand login-brand"><img src="/icons/icon-192.png?v=4" alt="">Banana</div>
+    <div id="loginErr" class="login-err" hidden></div>
+    <div id="loginNote" class="login-note" hidden></div>
+
+    <div id="passkeySec" class="login-sec">
+      <button type="button" class="btn primary btn-block" id="passkeyBtn">Sign in with passkey</button>
+    </div>
+
+    <div id="totpSec" class="login-sec" hidden>
+      <div class="login-divider"><span>or sign in with a TOTP code</span></div>
+      <form id="totpForm" onsubmit="return false;">
+        <label for="totpCode" class="sr-only">TOTP code</label>
+        <input type="text" id="totpCode" class="input-text" placeholder="Enter 6-digit TOTP code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code">
+        <button type="submit" class="btn btn-block" id="totpBtn" style="margin-top: 8px;">Sign in with TOTP</button>
+      </form>
+    </div>
+
+    <div id="regSec" class="login-sec" hidden>
+      <div class="login-divider"><span>Register a passkey</span></div>
+      <form id="regForm" onsubmit="return false;">
+        <label for="regCode" class="sr-only">Registration code</label>
+        <input type="text" id="regCode" class="input-text" placeholder="One-time registration code" autocomplete="off">
+        <button type="submit" class="btn btn-block" id="regBtn" style="margin-top: 8px;">Register passkey</button>
+      </form>
+    </div>
+
+    <div id="regToggleWrap" class="login-foot" hidden>
+      <a href="#" id="regToggleLink" class="login-link">Register a new passkey</a>
+    </div>
+  </div>
+  <script src="/js/login.js"></script>
+</body>
+</html>
