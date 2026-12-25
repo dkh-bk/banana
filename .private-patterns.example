@@ -1,0 +1,11 @@
+# Local list of strings that must never be committed. Copy to .private-patterns (gitignored)
+# and fill in your own values. One extended regular expression per line, matched case-insensitively.
+# Lines starting with "# allow-email:" list the emails allowed as commit author/committer on push.
+#
+# allow-email: you@example.com
+#
+# your-name
+# your-company\.com
+# your\.private\.domain
+# client-project-name
+# /home/your-user/

@@ -1,32 +1,114 @@
-# Banana
+<h1 align="center">
+  <img src="public/icons/icon-192.png" alt="Banana" width="64" valign="middle" /> Banana
+</h1>
 
-A self-hosted web and mobile UI for Claude Code, built on the Claude Agent SDK.
+<p align="center">
+  <img src="https://img.shields.io/badge/license-MIT-f5c518?style=flat" alt="License: MIT" />
+  <img src="https://img.shields.io/badge/node-%E2%89%A520-f5c518?style=flat" alt="Node 20 or newer" />
+  <img src="https://img.shields.io/badge/built%20on-Claude%20Agent%20SDK-d97757?style=flat" alt="Built on the Claude Agent SDK" />
+  <img src="https://img.shields.io/badge/desktop%20%7C%20mobile%20PWA-4493F8?style=flat" alt="Desktop and mobile PWA" />
+</p>
 
-Everything as easy as eating a banana. 🍌 Each agent session is one banana.
+<h2 align="center">Where your agents work together</h2>
 
-Not affiliated with Anthropic.
+<p align="center">
+  A self-hosted workspace for coding agents, with Claude Code as the lead. Bring in other agents as backends or reviewers, hand work from one to another, and follow every run from your browser or phone. Everything as easy as eating a banana: each agent session is one banana. 🍌
+</p>
 
-## Screenshots
+<p align="center">
+  <img src="docs/screenshots/desktop-dark.png" alt="Banana on desktop: session sidebar, the agent mascot and the composer" width="900" />
+</p>
 
-| Desktop (dark) | Desktop (light) | Mobile |
-| --- | --- | --- |
-| ![Desktop dark](docs/screenshots/desktop-dark.png) | ![Desktop light](docs/screenshots/desktop-light.png) | ![Mobile](docs/screenshots/mobile-dark.png) |
+<p align="center"><sub>Open source, MIT. Not affiliated with Anthropic.</sub></p>
 
 ## Features
 
-- Sessions sidebar: all Claude Code sessions grouped by folder, with search, rename, pin, archive, delete, favorite folders, fork, and nesting one session under another.
-- Streaming chat with tool cards, markdown, images and file attachments, queued messages, and a context usage meter.
-- Permission cards to allow or deny each tool call, with selectable permission modes.
-- Side chat (`/btw`) to ask a question without disturbing the main turn, and Quick Chat for a throwaway chat in a scratch folder.
-- Rewind to an earlier user message.
-- Files panel to browse and preview files in the session folder.
-- Web terminal powered by node-pty, with persistent shells across reloads.
-- Plugins: client add-ons loaded from `plugins/<id>/`; see [docs/plugins.md](docs/plugins.md).
-- Web Push notifications and an installable PWA (manifest and service worker).
-- Login with WebAuthn passkeys, TOTP backup codes, and one-time bootstrap registration; optional Cloudflare Access JWT check for remote requests.
-- Configurable assistant name and logo: `AGENT_NAME` (default `Monkey`) and `AGENT_LOGO` (URL, data URL or local image path; default the animated monkey).
-- Extra agent backends: an ACP backend for Antigravity (`agy`), and a "Go" backend that runs Claude Code against an OpenCode Go gateway.
-- Reviewer: runs a read-only reviewer agent on a session; it may only write notes under `.agent-tmp/reviewer/<env>/`.
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### Claude Code as the lead
+
+Your own Claude Code, with its settings, plugins, skills and MCP servers, driven through the Claude Agent SDK. Streaming chat, tool cards, permission prompts and modes, context meter, rewind.
+
+</td>
+<td width="50%" valign="top">
+
+### More agents, one UI
+
+Antigravity (`agy`) over ACP and Claude Code on an OpenCode Go gateway run in the same chat, with the same events and cards. Switch backend per session.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### Reviewers and meetings
+
+Call another agent into a session to review the lead's work. Its answers sit next to the lead's turns like a meeting, read-only except its own notes.
+
+</td>
+<td width="50%" valign="top">
+
+### Hand off between agents
+
+Continue a session in another backend from a markdown export, fork it, or nest helper sessions under the main one.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### Watch background runs
+
+Sessions running in a terminal or a headless worker show up live. Take over a session that is still open in a CLI with one click.
+
+</td>
+<td width="50%" valign="top">
+
+### Side chat and Quick Chat
+
+Ask about the current session in a side chat (`/btw`) while the lead keeps working, or open a throwaway chat in an empty folder.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### On your phone
+
+Installable PWA with Web Push when a turn finishes. Voice input, mobile layout.
+
+</td>
+<td width="50%" valign="top">
+
+### Terminal and files
+
+A web terminal (`node-pty`) that survives reloads, and a Files panel to browse and preview the session folder.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### Your agent, your name
+
+Name the assistant and give it a logo: `AGENT_NAME` (default `Monkey`) and `AGENT_LOGO`. The app stays Banana.
+
+</td>
+<td width="50%" valign="top">
+
+### Plugins
+
+Optional client add-ons in `plugins/<id>/`, toggled in Settings and loaded only when on. See [docs/plugins.md](docs/plugins.md).
+
+</td>
+</tr>
+</table>
+
+| Desktop (light) | Mobile |
+| --- | --- |
+| ![Desktop light](docs/screenshots/desktop-light.png) | ![Mobile](docs/screenshots/mobile-dark.png) |
 
 ## Requirements
 
@@ -88,7 +170,11 @@ Banana runs an agent with shell access on your machine, and exposes a web termin
 - Type check: `npx tsc --noEmit`
 - End to end tests: `npx playwright test` (starts its own server on port 3199; some Agent tests make real Haiku calls). A single spec: `npx playwright test e2e/<file>.spec.ts`.
 - Plugins: `plugins/<id>/plugin.json`; guide in [docs/plugins.md](docs/plugins.md).
-- Entry points: `server.ts` (HTTP, routes) and `index.ts` (small CLI chat). Routes are modules in `routes/`, shared state in `lib/`, front end in `public/`. See `AGENTS.md` for layout notes.
+- How the code is laid out: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Rules for agents and contributors: [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](.github/CONTRIBUTING.md).
+
+## Security reports
+
+See [SECURITY.md](.github/SECURITY.md).
 
 ## License
 

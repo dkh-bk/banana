@@ -11,3 +11,5 @@ docs/specs/
 .agents/
 public/instances.json
 !.env.example
+.private-patterns
+!.private-patterns.example

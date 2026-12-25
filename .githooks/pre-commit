@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Block staged changes that add secrets or any private pattern from the local .private-patterns file.
+set -euo pipefail
+root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")  # main checkout, shared by worktrees
+added=$(git diff --cached -U0 --no-color --diff-filter=ACMR -- . ':(exclude)package-lock.json' ':(exclude)public/vendor' | grep -E '^\+[^+]' || true)
+[ -z "$added" ] && exit 0
+
+secrets='sk-ant-[A-Za-z0-9_-]{10,}|gh[pousr]_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{15,}|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+fail=0
+if hits=$(grep -nE -- "$secrets" <<<"$added"); then
+  echo "pre-commit: possible secret in staged changes:" >&2; echo "$hits" | cut -c1-160 >&2; fail=1
+fi
+
+pf="$root/.private-patterns"
+if [ -f "$pf" ]; then
+  pats=$(grep -vE '^\s*(#|$)' "$pf" | paste -sd '|' || true)
+  if [ -n "$pats" ] && hits=$(grep -niE -- "$pats" <<<"$added"); then
+    echo "pre-commit: staged changes match .private-patterns:" >&2; echo "$hits" | cut -c1-160 >&2; fail=1
+  fi
+else
+  echo "pre-commit: no .private-patterns file, only the secret scan ran (see .private-patterns.example)." >&2
+fi
+
+[ $fail -eq 0 ] || { echo "Fix it, or move the value to a gitignored local file." >&2; exit 1; }

@@ -1,17 +1,22 @@
-# claude-sdk-app
+# Banana
 
-Mini Claude Code web UI on the Claude Agent SDK (Node stdlib + SDK, no build step).
+Banana is a self-hosted workspace where coding agents work together, with Claude Code as the lead: chat with Claude from the browser or phone, bring in other agents (Antigravity over ACP, an OpenCode Go gateway) as backends or reviewers, hand a session from one agent to another, and watch background runs live.
 
-- `server.ts`: tiny entry, dispatches to route modules. Rarely needs editing.
-- `routes/<feature>.ts`: each exports `routes: Route[]` (`{ method, match, handle }`). New feature = new file + one line in `server.ts`.
-- `lib/http.ts` (helpers, `safeDir`, `trusted`), `lib/agent.ts` (SDK runs, SSE events, permissions), `lib/push.ts` (Web Push).
-- `lib/acp.ts`: ACP agent backend besides Claude (`agy` = Antigravity), one shared stdio process, events mapped onto the same SSE types. Session id `agy:<id>`; bare UUID = Claude. Plan: `docs/plan-acp-backends.md`.
-- `public/index.html`: markup only. Styles in `public/app.css`; scripts in `public/js/*.js` (classic scripts sharing globals, loaded in order at the end of index.html: core → plugins → sidebar → account → search → composer → slash → events → files → terminal → main). A new file needs a `<script>` tag there.
-- `plugins/<id>/`: optional client add-ons with `plugin.json` manifest; server routes in `routes/plugins.ts`, client loader/API in `public/js/plugins.js`, guide in `docs/plugins.md`.
+This file holds the rules for agents working on this repo. How the code is laid out, and where new code goes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Public repo: no private data
+
+This repository is public. Every commit is published, and history cannot be taken back.
+
+- Never commit personal or client data: names, emails, private hostnames or IPs, client or project names, real paths from your machine, tokens, keys, session content.
+- Private values live in local files that git ignores (`.env`, `public/instances.json`, `.private-patterns`, `docs/plan-*.md`, `docs/mockups/`, `docs/specs/`). The repo only holds a `*.example` file or a short guide so each person can create their own.
+- Tests, mockups, screenshots and docs use fake data (`example.com`, `/home/user/project`, `Acme`). Screenshots come from an empty sandbox, never from a real session list.
+- New configuration is read from the environment and documented in `.env.example`; never hardcode a value that only fits one machine.
+- Before each commit, read your own diff for the items above. The `pre-commit` and `pre-push` hooks in `.githooks/` check it too; never bypass them with `--no-verify`.
 
 ## The app you are running inside
 
-This app is served by the systemd user service `claude-sdk-web` on 127.0.0.1:3000 (typically public at a public hostname behind Cloudflare Access). If you are an agent working through that web UI, **killing that server kills your own turn**:
+Banana usually runs as a systemd user service on 127.0.0.1:3000 (the maintainer's unit is `claude-sdk-web`), often behind Cloudflare Access. If you are an agent working through that web UI, **killing that server kills your own turn**:
 
 - NEVER run `pkill -f tsx`, `pkill -f "tsx server.ts"`, `killall node`, `fuser -k 3000/tcp`, `npm run update`, or `systemctl --user restart/stop claude-sdk-web`.
 - To test, run `npx playwright test`: it starts its own server on port 3199 and stops it afterwards. Only kill by that port (`fuser -k 3199/tcp`) if a test server is stuck.
@@ -19,12 +24,12 @@ This app is served by the systemd user service `claude-sdk-web` on 127.0.0.1:300
 
 ## Always work in a git worktree
 
-Several agent sessions may work on this repo at the same time. The main checkout (`~/claude-sdk-app`, which the live service runs from) stays on `main` and is used only to merge; never edit files or do feature work there:
+Several agent sessions may work on this repo at the same time. The main checkout (the one the live service runs from) stays on `main` and is used only to merge; never edit files or do feature work there:
 
-- Start each task in its own worktree on a new branch: `git worktree add ../claude-sdk-app-wt/<branch> -b <branch> main`, then `ln -s ~/claude-sdk-app/node_modules ../claude-sdk-app-wt/<branch>/node_modules` (no install needed). Do all edits, checks and commits there.
+- Start each task in its own worktree on a new branch: from the main checkout `git worktree add ../banana-wt/<branch> -b <branch> main`, then `ln -s "$PWD/node_modules" ../banana-wt/<branch>/node_modules` (no install needed). Do all edits, checks and commits there.
 - Pick a branch name not already in `git worktree list` / `git branch`; never touch another session's worktree or branch.
 - `npx playwright test` uses fixed port 3199: if it is busy, another session is testing, so wait and retry instead of killing it.
-- When done: commit in the worktree, then in the main checkout `git merge <branch>` and `git push`, then `git worktree remove ../claude-sdk-app-wt/<branch>` and `git branch -d <branch>`, then `git worktree prune`. Leave nothing behind, also when a task is abandoned.
+- When done: commit in the worktree, then in the main checkout `git merge <branch>` and `git push`, then `git worktree remove ../banana-wt/<branch>` and `git branch -d <branch>`, then `git worktree prune`. Leave nothing behind, also when a task is abandoned.
 
 ## Checks
 
@@ -35,7 +40,7 @@ Several agent sessions may work on this repo at the same time. The main checkout
 
 ## Machine resources (every feature)
 
-This app and its plugin tools run all day on the owner's laptop next to the IDE, browsers and other agents. Every new feature, plugin or tool must keep RAM, CPU and app performance in mind:
+Banana and its plugin tools run all day on a developer laptop next to the IDE, browsers and other agents. Every new feature, plugin or tool must keep RAM, CPU and app performance in mind:
 
 - Plan and design docs state the cost: extra processes, expected RAM, background work (polling, timers, watchers) and its interval.
 - Prefer no new long-running process; when a tool needs one, it must be optional, start only when enabled, and stay idle (no busy loops, no tight polling; back off when nothing changes).

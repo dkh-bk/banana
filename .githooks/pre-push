@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Refuse to push commits made with a non-allowed email, or commits from another history.
+set -euo pipefail
+remote="$1"
+root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")  # main checkout, shared by worktrees
+pf="$root/.private-patterns"
+allowed=$( [ -f "$pf" ] && sed -nE 's/^#\s*allow-email:\s*(\S+).*/\1/p' "$pf" | tr 'A-Z' 'a-z' || true)
+zero=0000000000000000000000000000000000000000
+remote_roots=$(git rev-list --max-parents=0 "refs/remotes/$remote/main" 2>/dev/null || true)
+fail=0
+while read -r lref lsha rref rsha; do
+  [ "$lsha" = "$zero" ] && continue
+  if [ "$rsha" = "$zero" ]; then range="$lsha --not --remotes=$remote"; else range="$rsha..$lsha"; fi
+  if [ -n "$remote_roots" ]; then
+    for r in $(git rev-list --max-parents=0 $lsha); do
+      grep -qx "$r" <<<"$remote_roots" || { echo "pre-push: $lref has root commit $r that $remote/main does not; refusing another history." >&2; fail=1; }
+    done
+  fi
+  if [ -n "$allowed" ]; then
+    while read -r sha ae ce; do
+      for e in "$ae" "$ce"; do
+        grep -qxF "$(tr 'A-Z' 'a-z' <<<"$e")" <<<"$allowed" || { echo "pre-push: commit ${sha:0:7} uses email $e, not in allow-email." >&2; fail=1; }
+      done
+    done < <(git log --format='%H %ae %ce' $range)
+  fi
+done
+[ $fail -eq 0 ] || exit 1
