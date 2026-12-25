@@ -74,6 +74,33 @@ function renderTabs() {
   $("fCrumb").hidden = !FP.active;
   if (!FP.active) $("fCode").innerHTML = `<div class="fempty">${FILE_ICONS.dir}<b>Open files appear here</b><span>Pick a file in the tree, or click a file path in the conversation.</span></div>`;
 }
+// HTML inside a previewed markdown file (README headers, badges): allowlisted tags and attributes only, relative images served from the project.
+const MD_TAGS = new Set("a b br code del details div em h1 h2 h3 h4 h5 h6 hr i img kbd li ol p picture pre span strong sub summary sup table tbody td th thead tr ul".split(" "));
+const MD_ATTRS = new Set(["align", "alt", "href", "src", "title", "width", "height", "open", "colspan", "rowspan"]);
+const MD_DROP = /^(script|style|iframe|object|embed|template|noscript|textarea|title|source)$/;
+function safeHtml(html, p) {
+  const body = new DOMParser().parseFromString(`<body>${html}`, "text/html").body;
+  const abs = p.startsWith("/"), base = `file://${abs ? "" : "/"}${p.slice(0, p.lastIndexOf("/") + 1)}`;
+  for (const el of [...body.querySelectorAll("*")]) {
+    if (!MD_TAGS.has(el.localName)) { el.replaceWith(...(MD_DROP.test(el.localName) ? [] : el.childNodes)); continue; }
+    for (const a of [...el.attributes]) if (!MD_ATTRS.has(a.name)) el.removeAttribute(a.name);
+    const href = el.getAttribute("href");
+    if (href != null) {
+      if (/^(https?:|mailto:|#)/i.test(href)) { if (/^http/i.test(href)) { el.target = "_blank"; el.rel = "noopener noreferrer"; } }
+      else el.removeAttribute("href");
+    }
+    const src = el.getAttribute("src");
+    if (src != null && !/^https?:\/\//i.test(src)) {
+      if (/^[a-z][a-z\d+.-]*:/i.test(src)) el.removeAttribute("src");
+      else {
+        let path;
+        try { path = decodeURIComponent(new URL(src, base).pathname); } catch { path = src; }
+        el.setAttribute("src", "/files/raw" + fqs({ path: abs ? path : path.slice(1) }));
+      }
+    }
+  }
+  return body.innerHTML;
+}
 function renderCode(p, d) {
   const mdOk = isMd(p) && typeof d.text === "string", preview = mdOk && !FP.src.has(p);
   $("fCrumb").innerHTML = `<span class="fpath" title="${esc(p)}">${tilde(p).split("/").map(esc).join('<span class="sep"> / </span>')}</span>`
@@ -86,7 +113,7 @@ function renderCode(p, d) {
   else if (d.image) html = `<div class="fimg"><img src="/files/raw${fqs({ path: p, v: Date.now() })}" alt="${esc(baseOf(p))}"></div>`;
   else if (d.tooBig) html = `<div class="fempty"><b>File is too big to show</b><span>${kb} (limit 1 MB)</span></div>`;
   else if (d.binary) html = `<div class="fempty"><b>Binary file</b><span>${kb}</span></div>`;
-  else if (preview) html = `<div class="fmd text">${md(d.text)}</div>`;
+  else if (preview) html = `<div class="fmd text">${md(d.text, false, (h) => safeHtml(h, p))}</div>`;
   else {
     const lang = langOf(p);
     let code = null;

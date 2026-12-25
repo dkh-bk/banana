@@ -546,8 +546,13 @@ test.describe("UI (no model calls)", () => {
     await expect(page.locator("#fq")).toHaveValue("");
 
     // markdown opens as a rendered preview; the crumb button toggles source and back
-    await tree.locator('.fr[data-p="CLAUDE.md"]').click();
-    await expect(page.locator("#fCode .fmd h1")).toContainText("claude-sdk-app");
+    // README.md mixes raw HTML with markdown: allowed tags render, relative images load from the project
+    await tree.locator('.fr[data-p="README.md"]').click();
+    await expect(page.locator("#fCode .fmd h1")).toContainText("Banana");
+    await expect(page.locator("#fCode .fmd")).not.toContainText("<img");
+    await expect(page.locator('#fCode .fmd h1 img[src^="/files/raw"]')).toBeVisible();
+    const cleaned = await page.evaluate(() => (window as any).safeHtml('<img src=x onerror="alert(1)"><script>alert(1)</script><a href="javascript:alert(1)" onclick="x()">y</a>', "a.md"));
+    expect(cleaned).not.toMatch(/onerror|onclick|<script|javascript:/);
     await page.locator('#fMode [data-v="source"]').click();
     await expect(page.locator("#fCode .gut")).toBeVisible();
     await expect(page.locator('#fMode [data-v="source"]')).toHaveClass(/on/);

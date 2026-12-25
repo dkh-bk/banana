@@ -473,7 +473,8 @@ function mdInline(t) {
   });
 }
 const draftHTML = (body, title = "Draft") => `<div class="draft" data-raw="${esc(body)}"><div class="draft-h"><span>${esc(title)}</span><button class="cp cpt" data-copy="md" title="Copy markdown">${icon("copy", 14)} Copy</button><button class="cp cpt" data-copy="text" title="Copy as plain text">Copy text</button></div><div class="draft-b">${md(body)}</div></div>`;
-function md(src, top = false) {
+// rawHtml: optional sanitizer; when given, HTML blocks (a line starting with a tag, up to a blank line) go through it instead of being escaped.
+function md(src, top = false, rawHtml = null) {
   const L = src.replace(/\r/g, "").split("\n"), out = [], hrList = [];
   const cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
   const isRow = (l) => l != null && l.includes("|");
@@ -505,6 +506,10 @@ function md(src, top = false) {
         out.push(`<div class="code${run ? " runnable" : ""}">${lang ? `<span class="lang">${esc(lang)}</span>` : ""}${run}<button class="cp" title="Copy">${icon("copy", 14)}</button><pre class="hljs"><code>${codeHtml}</code></pre></div>`);
       }
     } else if (!l.trim()) i++;
+    else if (rawHtml && /^\s*<\/?[a-z][\w-]*(\s|\/?>|$)/i.test(l)) {
+      const buf = []; while (i < L.length && L[i].trim()) buf.push(L[i++]);
+      out.push(rawHtml(buf.join("\n")));
+    }
     else if ((m = l.match(/^(#{1,6})\s+(.*)$/))) { const n = Math.min(4, m[1].length); out.push(`<h${n}>${mdInline(m[2])}</h${n}>`); i++; }
     else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) {
       out.push("<hr>");
