@@ -16,9 +16,9 @@ This repository is public. Every commit is published, and history cannot be take
 
 ## The app you are running inside
 
-Banana usually runs as a systemd user service on 127.0.0.1:3000 (the maintainer's unit is `claude-sdk-web`), often behind Cloudflare Access. If you are an agent working through that web UI, **killing that server kills your own turn**:
+Banana usually runs as a systemd user service on 127.0.0.1:3000 (unit `banana`), often behind Cloudflare Access. If you are an agent working through that web UI, **killing that server kills your own turn**:
 
-- NEVER run `pkill -f tsx`, `pkill -f "tsx server.ts"`, `killall node`, `fuser -k 3000/tcp`, `npm run update`, or `systemctl --user restart/stop claude-sdk-web`.
+- NEVER run `pkill -f tsx`, `pkill -f "tsx server.ts"`, `killall node`, `fuser -k 3000/tcp`, `npm run update`, or `systemctl --user restart/stop banana`.
 - To test, run `npx playwright test`: it starts its own server on port 3199 and stops it afterwards. Only kill by that port (`fuser -k 3199/tcp`) if a test server is stuck.
 - `routes/*.ts` hot-reloads (no restart; a syntax error keeps the old version, see the service log). After editing `server.ts`, `lib/` or `routes/terminal.ts`, ask the user to restart the service themselves (`npm run update`). `public/` changes need only a page reload.
 

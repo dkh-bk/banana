@@ -6,7 +6,7 @@
     "start": "tsx index.ts",
     "web": "tsx server.ts",
     "e2e": "playwright test",
-    "update": "systemctl --user restart claude-sdk-web",
+    "update": "systemctl --user restart banana",
     "logout": "tsx scripts/auth-reset.ts"
   },
   "keywords": [

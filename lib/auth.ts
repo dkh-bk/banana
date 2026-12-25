@@ -169,7 +169,7 @@ export function totpCode(secretBase32: string, timeStepCounter: number): string 
 }
 
 export function totpUri(secretBase32: string): string {
-  return `otpauth://totp/claude-sdk-web?secret=${encodeURIComponent(secretBase32)}&issuer=claude-sdk-web`;
+  return `otpauth://totp/Banana?secret=${encodeURIComponent(secretBase32)}&issuer=Banana`;
 }
 
 function safeCodeMatch(a: string, b: string): boolean {
@@ -299,7 +299,7 @@ export function registrationOptions(_authed = false) {
   const store = loadStore();
   return {
     challenge: issueChallenge("create"),
-    rp: { id: rp.rpId, name: "claude-sdk-web" },
+    rp: { id: rp.rpId, name: "Banana" },
     user: {
       id: b64url.encode(Buffer.from("owner")),
       name: "owner",
