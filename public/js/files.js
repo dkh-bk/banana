@@ -79,6 +79,10 @@ const MD_TAGS = new Set("a b br code del details div em h1 h2 h3 h4 h5 h6 hr i i
 const MD_ATTRS = new Set(["align", "alt", "href", "src", "title", "width", "height", "open", "colspan", "rowspan"]);
 const MD_DROP = /^(script|style|iframe|object|embed|template|noscript|textarea|title|source)$/;
 function safeHtml(html, p) {
+  // a lone inline tag from mid-line markdown: closing tags pass only when allowed, opening tags lose their auto-added close
+  const close = html.match(/^<\/([a-z][\w-]*)\s*>$/i), name = close?.[1].toLowerCase();
+  if (close) return MD_TAGS.has(name) ? `</${name}>` : "";
+  const single = /^<[^<>]*>$/.test(html);
   const body = new DOMParser().parseFromString(`<body>${html}`, "text/html").body;
   const abs = p.startsWith("/"), base = `file://${abs ? "" : "/"}${p.slice(0, p.lastIndexOf("/") + 1)}`;
   for (const el of [...body.querySelectorAll("*")]) {
@@ -99,7 +103,7 @@ function safeHtml(html, p) {
       }
     }
   }
-  return body.innerHTML;
+  return single ? body.innerHTML.replace(/<\/[a-z][\w-]*>$/i, "") : body.innerHTML;
 }
 function renderCode(p, d) {
   const mdOk = isMd(p) && typeof d.text === "string", preview = mdOk && !FP.src.has(p);

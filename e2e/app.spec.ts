@@ -558,6 +558,14 @@ test.describe("UI (no model calls)", () => {
     expect(imgs).toMatch(/<img src="\/files\/raw\?[^"]*path=public%2Ficons%2Ficon-192\.png" alt="logo">/);
     expect(imgs).toMatch(/<a href="https:\/\/example\.com"[^>]*><img src="https:\/\/img\.shields\.io\/badge\/MIT-x" alt="MIT">/);
     expect(await page.evaluate(() => (window as any).md("![x](a.png)"))).not.toContain("<img");
+    // inline HTML mid-line: allowed tags render, attributes filtered, code spans and chat stay literal
+    const inline = await page.evaluate(() => (window as any).md('Press <kbd>Ctrl</kbd>, <b onclick="x()">bold</b><br>line <script>bad()</script> <a href="javascript:x()">l</a> <a href="https://example.com">ok</a> `<kbd>`', false, (h: string) => (window as any).safeHtml(h, "README.md")));
+    expect(inline).toContain("<kbd>Ctrl</kbd>");
+    expect(inline).toContain("<b>bold</b><br>line");
+    expect(inline).toMatch(/<a href="https:\/\/example\.com"[^>]*>ok<\/a>/);
+    expect(inline).toContain("<code>&lt;kbd&gt;</code>");
+    expect(inline).not.toMatch(/onclick|<script|javascript:/);
+    expect(await page.evaluate(() => (window as any).md("a <kbd>b</kbd>"))).toContain("&lt;kbd&gt;");
     await page.locator('#fMode [data-v="source"]').click();
     await expect(page.locator("#fCode .gut")).toBeVisible();
     await expect(page.locator('#fMode [data-v="source"]')).toHaveClass(/on/);

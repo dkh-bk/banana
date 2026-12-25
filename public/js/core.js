@@ -393,10 +393,12 @@ function fileTarget(target) {
 }
 
 // Tiny safe markdown renderer: everything is escaped first, then a limited set of syntax is turned into tags.
-// rawHtml (file preview only): markdown images become <img> passed through it; without it they stay text.
+// rawHtml (file preview only): inline tags and markdown images go through it one tag at a time; without it they stay text.
 function mdInline(t, rawHtml = null) {
   const codes = [];
   t = t.replace(/`([^`\n]+)`/g, (_, c) => (codes.push(c), `\u0000c${codes.length - 1}\u0000`));
+  const tags = [];
+  if (rawHtml) t = t.replace(/<\/?[a-z][\w-]*(?:\s[^<>]*)?\/?>/gi, (tag) => (tags.push(rawHtml(tag)), `\u0000h${tags.length - 1}\u0000`));
   const imgs = [];
   if (rawHtml) t = t.replace(/!\[([^\]]*)\]\(([^\s()\u0000]+)(?:\s+"[^"]*")?\)/g, (_, alt, src) => (imgs.push(rawHtml(`<img src="${esc(src)}" alt="${esc(alt)}">`)), `\u0000i${imgs.length - 1}\u0000`));
   const fileLinks = [];
@@ -463,6 +465,7 @@ function mdInline(t, rawHtml = null) {
   });
 
   t = t.replace(/\u0000i(\d+)\u0000/g, (_, i) => imgs[+i]);
+  t = t.replace(/\u0000h(\d+)\u0000/g, (_, i) => tags[+i]);
   return t.replace(/\u0000c(\d+)\u0000/g, (_, i) => {
     const c = codes[+i];
     if (/^https?:\/\/\S+$/.test(c)) {
