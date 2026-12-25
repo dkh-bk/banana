@@ -1,4 +1,4 @@
-// Mini Claude Code web: an HTTP server that dispatches to route modules. Add a feature as routes/<name>.ts
+// Banana web server: an HTTP server that dispatches to route modules. Add a feature as routes/<name>.ts
 // exporting `routes: Route[]` and list it in MODULES; shared state lives in lib/ (agent runs in lib/agent.ts).
 //
 // Hot reload: editing a routes/*.ts file swaps in its new routes without restarting, so running turns and
@@ -77,4 +77,4 @@ server.on("upgrade", async (req, socket, head) => {
   }
   terminal.upgrade(req, socket, head);
 });
-server.listen(PORT, HOST, () => console.log(`Mini Claude Code web → http://localhost:${PORT}  (default folder: ${process.cwd()})`));
+server.listen(PORT, HOST, () => console.log(`Banana → http://localhost:${PORT}  (default folder: ${process.cwd()})`));

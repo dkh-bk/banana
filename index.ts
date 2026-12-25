@@ -42,7 +42,7 @@ async function runTurn(prompt: string) {
   }
 }
 
-console.log("Mini Claude Code — /clear to reset, /exit to quit\n");
+console.log("Banana CLI chat: /clear to reset, /exit to quit\n");
 while (true) {
   const line = (await rl.question("\x1b[36m> \x1b[0m").catch(() => "/exit")).trim(); // Ctrl+D / EOF
   if (!line) continue;
