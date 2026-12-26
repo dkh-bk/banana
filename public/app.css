@@ -812,6 +812,7 @@ select.chip option { background: var(--card); color: var(--text); }
 .cpop { width: auto; padding: 14px 14px max(14px, env(safe-area-inset-bottom)); font-size: 13px; }
 .cpop h4 { margin: 0 0 10px; font-size: 13.5px; font-weight: 600; }
 .cpop .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; margin-bottom: 6px; }
+.cpop select.chip { background-color: var(--hover); padding: 0 22px 0 8px; }
 .cpop .top small { color: var(--muted); font-variant-numeric: tabular-nums; }
 .cbar { display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; background: var(--hover); margin-bottom: 12px; }
 .cbar i { display: block; height: 100%; }

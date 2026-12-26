@@ -111,6 +111,8 @@ function trimFullContext(c: SDKControlGetContextUsageResponse) {
     used: c.totalTokens,
     max: c.rawMaxTokens,
     model: c.model,
+    // Sent by the CLI but missing from the SDK types: "model-default" means auto, anything else is an explicit window.
+    compactAuto: (c as { autocompactSource?: string }).autocompactSource === "model-default",
     categories: (c.categories ?? []).map(({ id, name, tokens, kind }) => ({ id, name, tokens, kind })),
     memoryFiles: (c.memoryFiles ?? []).map(({ path, type, tokens }) => ({ path, type, tokens })),
     mcpTools: (c.mcpTools ?? []).map(({ name, serverName, tokens, isLoaded }) => ({ name, serverName, tokens, isLoaded })),

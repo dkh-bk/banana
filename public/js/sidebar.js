@@ -63,6 +63,22 @@ function setContext(c) {
   el.textContent = `${fmtTok(used)} / ${fmtTok(max)}`;
   el.className = pct >= 85 ? "bad" : pct >= 70 ? "warn" : "";
 }
+const COMPACT_WINDOWS = [1_000_000, 500_000, 400_000, 300_000];
+function compactRow(full) {
+  const max = Number(full.max ?? 0), auto = !!full.compactAuto;
+  if (state.backend !== "claude" || !max) return "";
+  const sizes = auto || COMPACT_WINDOWS.includes(max) ? COMPACT_WINDOWS : [...COMPACT_WINDOWS, max].sort((a, b) => b - a);
+  return `<div class="top"><label for="compactAt">Auto-compact at</label><select class="chip" id="compactAt"${extOpen() ? " disabled" : ""}>` +
+    `<option value="auto"${auto ? " selected" : ""}>Auto${auto ? ` (${esc(fmtK(max))})` : ""} · Recommended</option>` +
+    sizes.map((n) => `<option value="${n}"${!auto && n === max ? " selected" : ""}>${esc(fmtK(n))}</option>`).join("") +
+    `</select></div><div class="note">Lower uses less of your plan, but older messages are summarized sooner. Saved for this model, also in the terminal.</div><hr>`;
+}
+// The CLI's own command: it applies to this session at once and saves the choice in the user settings, without a model call.
+async function setCompactAt(value) {
+  $("ctxPop").hidden = true;
+  const r = await post("/prompt", { text: `/autocompact ${value}`, sessionId: state.sessionId, cwd: state.cwd, model: $("model").value, effort: $("effort").value, mode: $("mode").value }).catch(() => null);
+  if (!r?.ok) toastBad((await r?.json().catch(() => null))?.error || "Could not change auto-compact.");
+}
 function renderCtxPop(full, note) {
   const pop = $("ctxPop");
   if (!pop) return;
@@ -96,6 +112,7 @@ function renderCtxPop(full, note) {
     let html = `<h4>Context</h4>` +
       `<div class="top"><span><b>${pct}% used</b></span><small>${esc(fmtK(used))} / ${esc(fmtK(max))}</small></div>` +
       `<div class="cbar">${barSegs}</div>` +
+      compactRow(full) +
       usedCats.map((r) => rowHtml(r, false)).join("");
     if (tailCats.length) {
       html += `<hr>` + tailCats.map((r) => rowHtml(r, true)).join("");
@@ -160,6 +177,7 @@ async function openCtxPop() {
   }
 }
 $("ctxRing")?.addEventListener("click", openCtxPop);
+$("ctxPop")?.addEventListener("change", (e) => { if (e.target.id === "compactAt") setCompactAt(e.target.value); });
 $("ctxPop")?.addEventListener("click", (e) => {
   if (e.target === e.currentTarget) $("ctxPop").hidden = true; // sheet backdrop
 });
