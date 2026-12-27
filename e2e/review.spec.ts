@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { diffStat, reviewAnchor } from "../lib/review.js";
+import { diffStat, reviewAnchor, reviewPrompt } from "../lib/review.js";
 import { itemsFromClaude } from "../lib/handoff.js";
 
 const CACHE_ROOT = join(homedir(), ".cache", "claude-sdk-app");
@@ -436,6 +436,14 @@ test.describe("full access", () => {
     expect(res.status()).toBe(400);
     expect(await res.json()).toEqual({ error: "Bad access." });
   });
+});
+
+test("reviewPrompt: only agy with full access is told to leave its command sandbox", () => {
+  const ask = (reviewer: "agy" | "go", full: boolean, followUp = false) => reviewPrompt({ file: "f.md", ask: "x", hostLabel: "Claude", followUp, reviewer, full });
+  expect(ask("agy", true)).toContain("BypassSandbox");
+  expect(ask("agy", true, true)).toContain("BypassSandbox");
+  expect(ask("agy", false)).not.toContain("BypassSandbox");
+  expect(ask("go", true)).not.toContain("BypassSandbox");
 });
 
 test("reviewAnchor: raw index right after the messages a review covered, skipping what makes no item", () => {

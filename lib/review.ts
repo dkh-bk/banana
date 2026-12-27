@@ -275,7 +275,9 @@ export function reviewPrompt(o: { file: string; ask: string; hostLabel: string; 
     const intro = o.followUp
       ? `You have full access for this request. Read \`${o.file}\` again: it holds the new messages since your last turn and the current git diff.`
       : `You are helping in another agent's session (${o.hostLabel}), with full access. Read \`${o.file}\`: it holds the conversation so far and the current git diff.`;
-    return `${intro} You may edit files and run commands in this folder. Keep changes that are already there. Do not commit, push, deploy or change anything outside this folder unless the request asks for it. End with the files you changed and what you checked. The request: ${o.ask}`;
+    // agy runs commands in a read-only sandbox until it asks to leave it; the app grants that ask
+    const sandbox = o.reviewer === "agy" ? " Your command sandbox is read-only: run a command that writes with BypassSandbox set to true, it is approved automatically." : "";
+    return `${intro} You may edit files and run commands in this folder.${sandbox} Keep changes that are already there. Do not commit, push, deploy or change anything outside this folder unless the request asks for it. End with the files you changed and what you checked. The request: ${o.ask}`;
   }
   if (o.followUp) return `This request is review only: do not edit the project's files or run commands that change anything; you may write .md or .html files only under \`${reviewerDir(o.reviewer)}/\`. Read \`${o.file}\` again: it holds the new messages since your last review and the current git diff. Then answer: ${o.ask}`;
   return `You are reviewing another agent's work (${o.hostLabel}). Do not edit the project's files or run commands that change anything. You may write .md or .html files only under \`${reviewerDir(o.reviewer)}/\` (for example a revised copy of a plan or mockup); say which files you wrote. Read \`${o.file}\`: it holds the conversation so far and the current git diff. Then answer: ${o.ask}`;
