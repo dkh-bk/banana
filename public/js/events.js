@@ -215,6 +215,7 @@ $("form").addEventListener("submit", async (e) => {
   if (busy() && !text && !images.length) return stopRun(state.sessionId);
   if (extOpen() || (!text && !images.length)) return;
   if (!images.length && runLocalCommand(text)) { $("prompt").value = ""; render(); return; }
+  if (typeof warnFullAccess === "function") warnFullAccess();
   state.lastUserPrompt = text;
   const sent = images.filter((i) => i.text == null), body = withFiles(text, images), queueing = busy();
   if (!queueing && typeof armFlight === "function") armFlight();

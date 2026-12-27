@@ -1,8 +1,8 @@
-// Reviewers ("meeting"): call a reviewer (read-only except its .agent-tmp/reviewer/<env>/ notes) on a host session, read its context counts, list/stop reviews.
+// Reviewers ("meeting"): call another agent (notes only in .agent-tmp/reviewer/<env>/, or full access when asked) on a host session, read its context counts, list/stop reviews.
 import { randomUUID } from "node:crypto";
 import { getSessionMessages, getSessionInfo } from "@anthropic-ai/claude-agent-sdk";
 import { UUID, json, readJson, safeDir, cwdFromFile, type Route } from "../lib/http.js";
-import { MODELS, hosts, pending, runTurn, interrupt } from "../lib/agent.js";
+import { MODELS, hosts, pending, runs, external, runTurn, interrupt } from "../lib/agent.js";
 import { isAcpId, splitAcpId, acpRuns, acpSessionCwd, loadAcpHistory, listAcpSessions, interruptAcp, newAcpSession, runAcpTurn } from "../lib/acp.js";
 import { goKey, goModels, goBlocked, GO_BLOCKED_ERROR, GO_DEFAULT_MODEL } from "../lib/go.js";
 import { itemsFromClaude, itemsFromAcp, type Item } from "../lib/handoff.js";
@@ -127,8 +127,10 @@ export const routes: Route[] = [
   } },
   { method: "POST", match: "/review", handle: async (req, res, url) => {
     const body = await readJson(req);
-    const { host, reviewer, text, model, cwd: rawCwd, conversation, diff: wantDiff } = body ?? {};
+    const { host, reviewer, text, model, cwd: rawCwd, conversation, diff: wantDiff, access } = body ?? {};
     if (reviewer !== "claude" && reviewer !== "agy" && reviewer !== "go") return json(res, 400, { error: "Bad reviewer." });
+    if (access !== undefined && access !== "review" && access !== "full") return json(res, 400, { error: "Bad access." });
+    const full = access === "full";
     if (typeof text !== "string" || !text.trim()) return json(res, 400, { error: "Empty prompt." });
     if (typeof host !== "string" || !host) return json(res, 404, { error: "Session not found." });
     const cwdParam = typeof rawCwd === "string" && rawCwd ? rawCwd : undefined;
@@ -142,6 +144,13 @@ export const routes: Route[] = [
     const count = h.items.filter((i) => "role" in i).length;
     if (!count) return json(res, 422, { error: NO_MSG });
     if ([...pending.values()].some((p) => p.sid === host)) return json(res, 409, { error: WAIT_PERM });
+    if (full) {
+      // two agents editing one folder overwrite each other
+      if (runs.has(host) || acpRuns.has(host) || external.get(host)?.status === "busy")
+        return json(res, 409, { error: "The host is working. Wait or stop it before giving another agent full access." });
+      if ((await loadReviews(host)).some((r) => r.full && r.status === "running"))
+        return json(res, 409, { error: "Another agent is already working with full access." });
+    }
     let cwd = h.cwd;
     if (cwdParam) {
       try {
@@ -195,7 +204,7 @@ export const routes: Route[] = [
     } catch (err) {
       return json(res, 500, { error: err instanceof Error ? err.message : String(err) });
     }
-    const prompt = reviewPrompt({ file, ask: text.trim(), hostLabel: h.hostLabel, followUp, reviewer: reviewer as ReviewerEnv });
+    const prompt = reviewPrompt({ file, ask: text.trim(), hostLabel: h.hostLabel, followUp, reviewer: reviewer as ReviewerEnv, full });
     const id = randomUUID();
     const review: Review = {
       id,
@@ -209,11 +218,12 @@ export const routes: Route[] = [
       status: "running",
       startedAt: Date.now(),
       upto: count,
+      ...(full ? { full } : {}),
     };
     await loadReviews(host);
     await saveReview(review);
-    reviewRuns.set(sid, { host, id, reviewer: reviewer as ReviewerEnv, cwd });
-    const title = `Review from ${ENV_LABEL[reviewer as ReviewerEnv]}`;
+    reviewRuns.set(sid, { host, id, reviewer: reviewer as ReviewerEnv, cwd, full });
+    const title = `${full ? "Work" : "Review"} from ${ENV_LABEL[reviewer as ReviewerEnv]}`;
     if (reviewer === "agy") {
       runAcpTurn({ sid, isNew: !followUp, text: prompt, images: [], title, cwd, model: rModel, mode: "default" }).catch(() => {});
     } else {

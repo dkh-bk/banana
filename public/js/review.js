@@ -1,7 +1,7 @@
 // Reviewers ("meeting"): composer reviewer mode, @ picker rows, context chips, sending to /review.
 // Classic script: shares globals with the other public/js files; load order is in index.html.
 const REVIEW_ENVS = ["agy", "go", "claude"];
-const review = { target: null, model: "", chips: { conversation: true, diff: true }, ctx: null };
+const review = { target: null, model: "", full: false, chips: { conversation: true, diff: true }, ctx: null };
 
 function reviewAvailable(env) {
   if (env === "claude") return true;
@@ -35,6 +35,18 @@ function reviewModelLabel(env, id) {
   return (MODEL_INFO[id] || [id || "Opus"])[0];
 }
 
+// "Review only" (notes folder) or "Full access" (edits and commands, unasked), remembered per agent.
+function savedFullAccess(env) {
+  try { return localStorage.getItem("reviewAccess." + env) === "full"; } catch { return false; }
+}
+function setFullAccess(full) {
+  review.full = full;
+  try { localStorage.setItem("reviewAccess." + review.target, full ? "full" : "review"); } catch {}
+  reviewPlaceholder();
+  renderReviewState();
+}
+const reviewPlaceholder = () => { $("prompt").placeholder = review.full ? "Tell the agent what to do" : "Ask the reviewer: what to check"; };
+
 // Picker subtitle: what the reviewer runs with.
 function reviewPickerSub(env) {
   if (env === "agy") return `Antigravity · ${reviewModelLabel("agy", reviewModelFor("agy"))}`;
@@ -47,10 +59,11 @@ function setReviewTarget(env) {
   if (!REVIEW_ENVS.includes(env) || !reviewAvailable(env)) return;
   review.target = env;
   review.model = reviewModelFor(env);
+  review.full = savedFullAccess(env);
   review.ctx = null;
   review.chips = { conversation: true, diff: true };
   const p = $("prompt");
-  if (p) p.placeholder = "Ask the reviewer: what to check";
+  reviewPlaceholder();
   loadReviewContext();
   if (typeof render === "function") render();
   p?.focus();
@@ -93,7 +106,9 @@ function renderReviewState() {
   tok.className = `rv-token ${t}`;
   tok.innerHTML = `<span class="envdot ${t}"></span>@${t}`;
   const c = review.ctx;
-  const chips = [];
+  const chips = [`<button type="button" class="rv-chip${review.full ? " full" : ""}" data-rv-access aria-pressed="${review.full}" title="${review.full
+    ? "Edits files and runs commands without asking. Rewind does not undo its changes. Click for review only."
+    : "Cannot edit the project or run commands that need permission. Click for full access."}">${review.full ? "Full access" : "Review only"}</button>`];
   const conv = c ? (c.newMessages != null ? `+${c.newMessages} new messages` : `Conversation · ${c.messages} messages`) : "Conversation";
   chips.push(`<button type="button" class="rv-chip${review.chips.conversation ? "" : " off"}" data-rv-chip="conversation">${review.chips.conversation ? "✓ " : ""}${esc(conv)}</button>`);
   if (c && c.diff) {
@@ -123,6 +138,7 @@ async function sendReview(text) {
     cwd: state.cwd,
     conversation: review.chips.conversation,
     diff: review.chips.diff,
+    access: review.full ? "full" : "review",
   }).catch((err) => ({ ok: false, status: 0, json: async () => ({ error: err?.message }) }));
   const j = await r.json().catch(() => null);
   if (!r.ok) {
@@ -138,6 +154,7 @@ async function sendReview(text) {
 }
 
 $("rvChips").addEventListener("click", (e) => {
+  if (review.target && e.target.closest("[data-rv-access]")) return setFullAccess(!review.full);
   const b = e.target.closest("[data-rv-chip]");
   if (!b || !review.target) return;
   const k = b.dataset.rvChip;
@@ -277,7 +294,7 @@ function renderNotes() {
   const mine = sessionCards().filter((c) => c.reviewer === env);
   const model = mine.at(-1)?.model ? reviewModelLabel(env, mine.at(-1).model) : reviewModelLabel(env, reviewModelFor(env));
   $("nHead").innerHTML = `${mrAvatar(env)}<b>${esc(label)}'s notes</b>`;
-  $("nMeta").innerHTML = `Reviewer in this meeting${model ? " · " + esc(model) : ""} · writes only .agent-tmp/reviewer/${esc(env)}/<br>${mine.length} turn${mine.length === 1 ? "" : "s"} · same ${esc(label)} session each time`;
+  $("nMeta").innerHTML = `Reviewer in this meeting${model ? " · " + esc(model) : ""} · asks from here write only .agent-tmp/reviewer/${esc(env)}/<br>${mine.length} turn${mine.length === 1 ? "" : "s"} · same ${esc(label)} session each time`;
   $("nBody").innerHTML = mine.map((c) => `<div class="mr-q"><span class="from">You · ${rvTime(c.startedAt)}</span>${esc(c.ask)}</div>`
     + `<div class="mr-a"><span class="when">${esc(label)} · ${c.status === "running" ? "speaking…" : esc(rvFoldText(c))}</span>${c.text ? md(c.text, true) : ""}</div>`).join("");
   $("nPrompt").placeholder = `Ask ${label} (follow-up, notes only)`;
@@ -362,11 +379,13 @@ function rvHtml(c) {
     : "";
   const before = sessionCards().filter((x) => x !== c && x.reviewer === env && (x.startedAt || 0) < (c.startedAt || 0)).length;
   const label = esc(RV_ENV_LABEL[env] || env);
-  const sys = `<div class="mr-sys">${mrAvatar(env, 14)}You asked ${label} ${before ? "again" : "to review"}${c.startedAt ? " · " + rvTime(c.startedAt) : ""}</div>`;
+  const sys = `<div class="mr-sys">${mrAvatar(env, 14)}You asked ${label} ${before ? "again" : c.full ? "to work" : "to review"}${c.startedAt ? " · " + rvTime(c.startedAt) : ""}</div>`;
   const ask = c.ask ? `<div class="user ask">@${esc(env)} ${esc(c.ask)}</div>` : "";
   const meta = [model, running ? "" : rvTime(c.startedAt)].filter(Boolean).join(" · ");
   return sys + ask
-    + `<div class="rh">${mrAvatar(env, 24, running)}<b>${label}</b><span class="ro" title="Read-only, except .md/.html notes in .agent-tmp/reviewer/${esc(env)}/">reviewer · notes only</span>${meta ? `<span class="t">${esc(meta)}</span>` : ""}${running ? "" : `<span class="g"></span>`}${statusBit}${fold}</div>`
+    + `<div class="rh">${mrAvatar(env, 24, running)}<b>${label}</b>${c.full
+      ? `<span class="ro full" title="Could edit files and run commands without asking">full access</span>`
+      : `<span class="ro" title="Read-only, except .md/.html notes in .agent-tmp/reviewer/${esc(env)}/">reviewer · notes only</span>`}${meta ? `<span class="t">${esc(meta)}</span>` : ""}${running ? "" : `<span class="g"></span>`}${statusBit}${fold}</div>`
     + `<div class="say">${toolsBlock}${text}${one}${err}${acts}</div>`;
 }
 
@@ -395,6 +414,7 @@ function loadReviewCardMeta(c) {
     c.reviewer = r.reviewer || c.reviewer;
     c.model = r.model || c.model;
     c.ask = r.ask || c.ask;
+    c.full = r.full;
     if (r.startedAt) c.startedAt = r.startedAt;
     paintReviewCard(c);
     scroll();
@@ -472,6 +492,7 @@ async function loadReviewCards(host, tok) {
       expanded: false, el: null, live: false,
     };
     c.at = r.at;
+    c.full = r.full;
     c.collapsed = c.status !== "running";
     reviewCards.set(c.id, c);
     paintReviewCard(c);
@@ -496,6 +517,12 @@ function placeReviewCards() {
     const anchor = users.find((u) => +u.dataset.idx >= c.at);
     if (anchor) wrap.insertBefore(c.el, anchor);
   }
+}
+
+// The host may edit the same files: say so, but let the message through.
+function warnFullAccess() {
+  const c = sessionCards().find((x) => x.full && x.status === "running");
+  if (c) toastBad(`${RV_ENV_LABEL[c.reviewer] || c.reviewer} is still working with full access in this folder: both may edit the same files.`);
 }
 
 function stopReviewCard(c) {
@@ -535,7 +562,9 @@ log.addEventListener("click", async (e) => {
     const model = c.model ? reviewModelLabel(c.reviewer, c.model) : c.reviewer;
     const quote = String(c.text || "").trim().split("\n").map((l) => "> " + l).join("\n");
     clearReviewTarget();
-    $("prompt").value = `Review from ${c.reviewer} (${model}) on your work:\n${quote}\nAddress these points.`;
+    $("prompt").value = c.full
+      ? `${c.reviewer} (${model}) worked in this folder and reported:\n${quote}\nCheck its changes in the git diff before you continue.`
+      : `Review from ${c.reviewer} (${model}) on your work:\n${quote}\nAddress these points.`;
     $("prompt").focus();
     render();
     return;

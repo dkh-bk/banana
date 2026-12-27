@@ -43,7 +43,7 @@ async function updateAt() {
   renderAt();
 }
 function renderAt() {
-  const head = at.rvBase ? `<div class="athint rv-head">Call a reviewer (notes only)</div>` : "";
+  const head = at.rvBase ? `<div class="athint rv-head">Call another agent</div>` : "";
   $("atPop").innerHTML = head + at.list.map((h, i) => {
     if (h.rv) {
       return `<div class="item at rv${i === at.sel ? " sel" : ""}${h.off ? " off" : ""}" data-i="${i}"><span class="envdot ${h.rv}"></span><span class="nm">@${h.rv}</span><small class="rv-sub">${esc(h.sub)}</small><kbd>${i + 1}</kbd></div>`;

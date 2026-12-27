@@ -43,7 +43,7 @@ Antigravity (`agy`) over ACP and Claude Code on an OpenCode Go gateway run in th
 
 ### Reviewers and meetings
 
-Call another agent into a session to review the lead's work. Its answers sit next to the lead's turns like a meeting, read-only except its own notes.
+Call another agent into a session to review the lead's work. Its answers sit next to the lead's turns like a meeting, read-only except its own notes. Switch an agent to **Full access** when you want it to do the work itself.
 
 </td>
 <td width="50%" valign="top">

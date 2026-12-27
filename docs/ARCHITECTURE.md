@@ -27,7 +27,7 @@ server.ts ── auth gate (passkey / TOTP session, optional Access JWT)
 | `sessions.ts` | Session list for the sidebar, transcripts, rename, fork, pin, archive, delete, nest, open in another app |
 | `agent.ts` | Live events (SSE), prompts, permission answers, interrupt, plan usage, context fill |
 | `side-chat.ts` | Side chats forked from a main session |
-| `review.ts` | Reviewers: another agent reads a session and answers, read-only except its own notes |
+| `review.ts` | Reviewers: another agent reads a session and answers, read-only except its own notes, or works with full access when the ask says so |
 | `files.ts` | Folder picker and the Files panel (tree, fuzzy file list, read-only viewer) |
 | `terminal.ts` | Web terminal: `node-pty` shells over a WebSocket |
 | `account.ts` | Account card and Web Push subscriptions |
@@ -62,7 +62,7 @@ Banana keeps no database. Agent sessions stay where each agent writes them (`~/.
 
 - **Lead:** Claude Code through the Claude Agent SDK, with your own settings, plugins, skills and MCP servers.
 - **Other backends:** Antigravity over ACP and Claude Code on an OpenCode Go gateway use the same chat UI and event types.
-- **Reviewers:** call another agent into a session; it reads the transcript and answers next to the lead's turns (meeting view), without touching the code.
+- **Reviewers:** call another agent into a session; it reads the transcript and answers next to the lead's turns (meeting view). Each ask is review only (writes nothing but its own notes) or full access (edits and commands without asking, refused while the lead is working); the composer chip picks it and remembers it per agent.
 - **Handoff:** continue a session in another backend from a markdown export of it.
 - **Background runs:** sessions running in a terminal or a headless worker show up live; a session open in a CLI can be taken over.
 - **Side chat and Quick Chat:** fork the current session to ask on the side, or open a throwaway chat in an empty folder.

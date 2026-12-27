@@ -25,11 +25,12 @@ export type Review = {
   startedAt: number;
   endedAt?: number;
   upto: number; // host message count covered
+  full?: true; // asked with full access: may edit the project and run commands
 };
 
-export const reviewRuns = new Map<string, { host: string; id: string; reviewer: ReviewerEnv; cwd: string }>(); // reviewer sid -> review
+export const reviewRuns = new Map<string, { host: string; id: string; reviewer: ReviewerEnv; cwd: string; full?: boolean }>(); // reviewer sid -> review
 
-// The one place a reviewer may write: its own notes folder, only .md and .html (revised plans, mockups).
+// Without full access, the one place a reviewer may write: its own notes folder, only .md and .html (revised plans, mockups).
 export const reviewerDir = (reviewer: ReviewerEnv) => join(".agent-tmp", "reviewer", reviewer);
 export function reviewWritable(sid: string, path: unknown): boolean {
   const run = reviewRuns.get(sid);
@@ -61,6 +62,8 @@ export function reviewAnchor(raw: any[], toItems: (raw: any[]) => Item[], upto: 
 export function isReviewSid(sid: string): boolean {
   return reviewRuns.has(sid);
 }
+// Read on every tool call: the next ask to the same agent may have another access.
+export const reviewFull = (sid: string): boolean => reviewRuns.get(sid)?.full === true;
 
 function persist(host: string): Promise<void> {
   const prev = writes.get(host) ?? Promise.resolve();
@@ -267,7 +270,13 @@ export async function reviewFile(o: { cwd: string; host: string; hostLabel: stri
   return file;
 }
 
-export function reviewPrompt(o: { file: string; ask: string; hostLabel: string; followUp: boolean; reviewer: ReviewerEnv }): string {
-  if (o.followUp) return `Read \`${o.file}\` again: it holds the new messages since your last review and the current git diff. Then answer: ${o.ask}`;
+export function reviewPrompt(o: { file: string; ask: string; hostLabel: string; followUp: boolean; reviewer: ReviewerEnv; full?: boolean }): string {
+  if (o.full) {
+    const intro = o.followUp
+      ? `You have full access for this request. Read \`${o.file}\` again: it holds the new messages since your last turn and the current git diff.`
+      : `You are helping in another agent's session (${o.hostLabel}), with full access. Read \`${o.file}\`: it holds the conversation so far and the current git diff.`;
+    return `${intro} You may edit files and run commands in this folder. Keep changes that are already there. Do not commit, push, deploy or change anything outside this folder unless the request asks for it. End with the files you changed and what you checked. The request: ${o.ask}`;
+  }
+  if (o.followUp) return `This request is review only: do not edit the project's files or run commands that change anything; you may write .md or .html files only under \`${reviewerDir(o.reviewer)}/\`. Read \`${o.file}\` again: it holds the new messages since your last review and the current git diff. Then answer: ${o.ask}`;
   return `You are reviewing another agent's work (${o.hostLabel}). Do not edit the project's files or run commands that change anything. You may write .md or .html files only under \`${reviewerDir(o.reviewer)}/\` (for example a revised copy of a plan or mockup); say which files you wrote. Read \`${o.file}\`: it holds the conversation so far and the current git diff. Then answer: ${o.ask}`;
 }

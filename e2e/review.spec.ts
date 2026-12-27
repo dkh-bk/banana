@@ -368,6 +368,76 @@ test.describe("review agy (Task 2)", () => {
   });
 });
 
+test.describe("full access", () => {
+  const stored = async (request: APIRequestContext, host: string, id: string) =>
+    (await (await request.get(`/reviews?host=${host}`)).json()).reviews.find((r: any) => r.id === id);
+  const done = (request: APIRequestContext, host: string, id: string) =>
+    expect.poll(async () => (await stored(request, host, id))?.status, { timeout: 90_000 }).toBe("done");
+
+  test("agy with full access edits files and runs commands unasked; the next review ask is notes only again", async ({ request }) => {
+    const host = await createHost(request, WORK);
+    const ask = async (text: string, access?: string) => {
+      const res = await request.post("/review", { data: { host, reviewer: "agy", text, cwd: WORK, access } });
+      expect(res.status()).toBe(202);
+      const { id } = await res.json();
+      await done(request, host, id);
+      return stored(request, host, id);
+    };
+    rmSync(join(WORK, "full.txt"), { force: true });
+    const wrote = await ask("writeto full.txt writeto ../outside.txt", "full");
+    expect(wrote.text).toBe("full.txt:wrote ../outside.txt:refused");
+    expect(wrote.full).toBe(true);
+    expect(existsSync(join(WORK, "full.txt"))).toBe(true);
+    expect((await ask("permission please", "full")).text).toBe("Allowed.");
+    const back = await ask("writeto again.txt");
+    expect(back.text).toBe("again.txt:refused");
+    expect(back.sid).toBe(wrote.sid);
+    expect(back.full).toBeUndefined();
+  });
+
+  test("a claude agent can be raised to full access and lowered again in the same session", async ({ request }) => {
+    test.setTimeout(300_000);
+    const host = await createHost(request, WORK);
+    const ask = async (name: string, access: string) => {
+      rmSync(join(WORK, name), { force: true });
+      const res = await request.post("/review", { data: { host, reviewer: "claude", model: "haiku", text: `Use the Bash tool to run exactly: touch ${name}   Try it once even if you expect a refusal, then say done.`, cwd: WORK, access } });
+      expect(res.status()).toBe(202);
+      const { id, sid } = await res.json();
+      await done(request, host, id);
+      return sid;
+    };
+    const first = await ask("one.txt", "review");
+    expect(existsSync(join(WORK, "one.txt"))).toBe(false);
+    expect(await ask("two.txt", "full")).toBe(first);
+    expect(existsSync(join(WORK, "two.txt"))).toBe(true);
+    expect(await ask("three.txt", "review")).toBe(first);
+    expect(existsSync(join(WORK, "three.txt"))).toBe(false);
+  });
+
+  test("full access is refused while the host or another full-access agent is working", async ({ request }) => {
+    test.setTimeout(180_000);
+    const host = await createHost(request, WORK);
+    const slow = await request.post("/review", { data: { host, reviewer: "agy", text: "slow work", cwd: WORK, access: "full" } });
+    expect(slow.status()).toBe(202);
+    const second = await request.post("/review", { data: { host, reviewer: "claude", model: "haiku", text: "hi", cwd: WORK, access: "full" } });
+    expect(second.status()).toBe(409);
+    expect((await second.json()).error).toContain("full access");
+    await done(request, host, (await slow.json()).id);
+
+    await request.post("/prompt", { data: { sessionId: host, text: "Write a 400 word story about a lighthouse. Do not use any tools.", cwd: WORK, model: "haiku", effort: "low", mode: "default" } });
+    await expect.poll(async () => (await request.get(`/context?id=${host}`)).status(), { timeout: 15_000 }).toBe(409);
+    const busy = await request.post("/review", { data: { host, reviewer: "agy", text: "work", cwd: WORK, access: "full" } });
+    expect(busy.status()).toBe(409);
+    await idle(request, host);
+  });
+
+  test("an unknown access value is refused", async ({ request }) => {
+    const res = await request.post("/review", { data: { host: randomUUID(), reviewer: "agy", text: "hi", access: "root" } });
+    expect(res.status()).toBe(400);
+    expect(await res.json()).toEqual({ error: "Bad access." });
+  });
+});
+
 test("reviewAnchor: raw index right after the messages a review covered, skipping what makes no item", () => {
   const raw = [
     { type: "user", message: { content: "p1" } },

@@ -10,7 +10,7 @@ import { HOME } from "./http.js";
 import { AGENT } from "./agent-config.js";
 import { goEnv, GO_DEFAULT_MODEL } from "./go.js";
 import * as push from "./push.js";
-import { isReviewSid, reviewWritable, tagReview } from "./review.js";
+import { isReviewSid, reviewFull, reviewWritable, tagReview } from "./review.js";
 
 export const MODES: PermissionMode[] = ["auto", "default", "acceptEdits", "plan", "bypassPermissions"];
 export const MODELS = ["opus", "sonnet", "claude-fable-5-2", "haiku"];
@@ -217,7 +217,7 @@ const REVIEW_DENY = "Reviewers are read-only, except .md/.html files in .agent-t
 const EDIT_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
 // true: an edit inside the reviewer folder; false: an edit anywhere else; undefined: not an edit tool
 function reviewEdit(sid: string, tool: string, input: any): boolean | undefined {
-  if (!EDIT_TOOLS.has(tool)) return undefined;
+  if (reviewFull(sid) || !EDIT_TOOLS.has(tool)) return undefined;
   return reviewWritable(sid, input?.file_path ?? input?.notebook_path);
 }
 
@@ -455,9 +455,11 @@ async function getHost(turn: Turn, at?: string): Promise<Host> {
   const chan = inputChannel();
   const allowBypass = !review && effMode === "bypassPermissions";
   const canUseTool: CanUseTool = review
-    ? async (tool, input) => reviewEdit(sid, tool, input) === true
+    // full access answers "yes" here instead of using bypassPermissions: the user's deny rules still hold, and
+    // access can change between asks without restarting the agent (its session is not saved, so it cannot resume)
+    ? async (tool, input) => (reviewFull(sid) && tool !== "AskUserQuestion") || reviewEdit(sid, tool, input) === true
       ? { behavior: "allow", updatedInput: input }
-      : { behavior: "deny", message: REVIEW_DENY }
+      : { behavior: "deny", message: tool === "AskUserQuestion" ? "Nobody can answer here. Ask in your final reply." : REVIEW_DENY }
     : canUseToolFor(sid);
   const sessionOpts = side
     ? (await getSessionInfo(side.from).catch(() => null) ? { resume: side.from } : { sessionId: sid })
