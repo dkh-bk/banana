@@ -1,15 +1,50 @@
 // project popover, folder dialog, model + effort popover. Classic script: shares globals with the other public/js files; load order is in index.html.
 // ---------- project popover + folder dialog ----------
+function projRecent() {
+  const favs = state.favorites.filter((p) => !inScratch(p));
+  return [...new Set(state.sessions.map((s) => s.cwd))].filter((p) => p && !inScratch(p) && !favs.includes(p));
+}
+function projItem(p, opts = {}) {
+  const name = opts.scratch ? "Start from scratch" : base(p);
+  const tick = p === state.cwd ? `<span class="tick">${icon("check", 15)}</span>` : "";
+  return `<button type="button" class="item" data-path="${esc(p)}"><span>${icon(opts.scratch ? "square-pen" : opts.fav ? "star" : "folder", 15)} ${esc(name)}</span>${tick}<small>${esc(opts.scratch ? "New empty folder for this session" : tilde(p))}</small></button>`;
+}
+function projRows(q) {
+  const lq = q.trim().toLowerCase();
+  const hit = (name, p) => !lq || name.toLowerCase().includes(lq) || String(tilde(p)).toLowerCase().includes(lq);
+  const favs = state.favorites.filter((p) => !inScratch(p));
+  const recent = projRecent();
+  const top = state.scratchDir && hit("Start from scratch", state.scratchDir) ? [state.scratchDir] : [];
+  const f = favs.filter((p) => hit(base(p), p));
+  const r = recent.filter((p) => hit(base(p), p));
+  const sec = (label, list, fav) => list.length
+    ? `<div class="label">${label}</div>` + list.map((p) => projItem(p, { fav })).join("")
+    : "";
+  const body = top.map((p) => projItem(p, { scratch: true })).join("")
+    + sec("Favorites", f, true)
+    + sec("Recent", lq ? r : r.slice(0, 8), false);
+  return (body || `<div class="none">No matching folder</div>`)
+    + `<hr><button type="button" class="item" data-browse="1"><span>${icon("folder-open")} Open folder…</span></button>`;
+}
 $("projBtn").addEventListener("click", () => {
   const pop = $("projPop");
   if (!pop.hidden) return (pop.hidden = true);
   if ($("usagePop")) $("usagePop").hidden = true;
   if ($("ctxPop")) $("ctxPop").hidden = true;
-  const recent = [...new Set(state.sessions.map((s) => s.cwd))].slice(0, 8);
-  pop.innerHTML = `<div class="label">Recent</div>` +
-    recent.map((p) => `<div class="item" data-path="${esc(p)}"><span>${esc(base(p))}</span><small>${esc(tilde(p))}</small></div>`).join("") +
-    `<hr><div class="item" data-browse="1"><span>${icon("folder-open")} Open folder…</span></div>`;
+  pop.innerHTML = `<input class="q" placeholder="Search folders" aria-label="Search folders" autocomplete="off" spellcheck="false"><div id="projRows"></div>`;
+  const box = pop.querySelector(".q"), rows = pop.querySelector("#projRows");
+  const paint = () => { rows.innerHTML = projRows(box.value); };
+  paint();
+  box.addEventListener("input", paint);
+  box.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" && !(e.key === "Enter" && !e.isComposing)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === "Escape") pop.hidden = true;
+    else rows.querySelector(".item[data-path]")?.click();
+  });
   pop.hidden = false;
+  box.focus({ preventScroll: true });
 });
 $("projPop").addEventListener("click", (e) => {
   const item = e.target.closest(".item");
@@ -139,6 +174,7 @@ $("modelPop").addEventListener("click", (e) => {
 });
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
+    if (!$("projPop").hidden) return ($("projPop").hidden = true);
     if (!$("modelPop").hidden) return ($("modelPop").hidden = true);
     if ($("usagePop") && !$("usagePop").hidden) return ($("usagePop").hidden = true);
     if ($("ctxPop") && !$("ctxPop").hidden) return ($("ctxPop").hidden = true);

@@ -997,7 +997,8 @@ function render() {
     gn.hidden = !goBlocked;
     if (goBlocked) gn.innerHTML = `${icon("lock", 13)}<span>Go is off in this folder (GO_BLOCKED_DIRS). Use Claude here.</span>`;
   }
-  $("projBtn").innerHTML = `${icon("folder")} ${esc(state.cwd ? base(state.cwd) : "…")}`;
+  const pendingScratch = !!state.scratchDir && state.cwd === state.scratchDir;
+  $("projBtn").innerHTML = `${icon(pendingScratch ? "square-pen" : "folder")} ${esc(pendingScratch ? "Start from scratch" : state.cwd ? folderName(state.cwd) : "…")}`;
   $("projBtn").title = state.sessionId ? "Folder is fixed for this session. Start a new session to switch." : state.cwd;
   $("projBtn").disabled = !!state.sessionId;
   const hasInput = !!($("prompt").value.trim() || images.length);

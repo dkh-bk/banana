@@ -241,3 +241,93 @@ test.describe("Scratch folders", () => {
       .toEqual([true, false]);
   });
 });
+
+test.describe("Folder menu", () => {
+  const home = homedir();
+  const cache = join(home, ".cache");
+  const config = join(home, ".config");
+  const local = join(home, ".local");
+  const scratchSession = join(realpathSync(join(home, ".cache")), "claude-sdk-app", "e2e-scratch", "scratch-2026-01-01-abcdef");
+  const row = (cwd: string, i: number) => ({
+    id: `00000000-0000-4000-8000-00000000000${i}`, backend: "claude", pinned: false, title: `session ${i}`,
+    lastModified: Date.now() - i, cwd, branch: null,
+  });
+
+  test("searches folders, picks Start from scratch, Enter and Escape in the box", async ({ page }) => {
+    await page.goto("/");
+    await expect.poll(() => page.evaluate<string>("state.scratchDir")).not.toBe("");
+    const root = await page.evaluate<string>("state.scratchDir");
+    const recent = Array.from({ length: 9 }, (_, i) => join(home, `recent-${i + 1}`));
+    await page.route("**/sessions", async (route) => {
+      const resp = await route.fetch();
+      const body = await resp.json();
+      body.favorites = [root, config];
+      body.sessions = [row(cache, 1), row(config, 2), row(local, 3), row(scratchSession, 4), ...recent.map((p, i) => row(p, i + 5))];
+      await route.fulfill({ response: resp, json: body });
+    });
+    await page.evaluate(() => (window as any).loadSessions());
+    await expect.poll(() => page.evaluate<string>("state.home")).toBe(home);
+
+    await page.locator("#projBtn").click();
+    const pop = page.locator("#projPop");
+    const box = pop.locator(".q");
+    await expect(pop).toBeVisible();
+    await expect(box).toBeFocused();
+    await expect(pop.locator(".item").first()).toContainText("Start from scratch");
+    await expect(pop.locator(".item").first()).toContainText("New empty folder for this session");
+    await expect(pop.locator(`[data-path="${root}"]`)).toHaveCount(1);
+    await expect(pop.locator(`[data-path="${config}"]`)).toHaveCount(1);
+    await expect(pop.locator(".item")).toHaveCount(11); // scratch + 1 favorite + 8 recent + Open folder
+    await expect(pop).not.toContainText("scratch-2026-01-01-abcdef");
+    await expect(pop.locator("[data-browse]")).toContainText("Open folder");
+
+    await box.fill("recent-9");
+    await expect(pop).not.toContainText("Start from scratch");
+    await expect(pop.locator(`[data-path="${recent[8]}"]`)).toBeVisible();
+    await expect(pop.locator("[data-browse]")).toContainText("Open folder");
+
+    await box.fill("zzzznomatch");
+    await expect(pop.locator(".none")).toHaveText("No matching folder");
+    await expect(pop.locator("[data-browse]")).toContainText("Open folder");
+
+    await box.fill("");
+    await pop.locator(".item").first().click();
+    await expect(pop).toBeHidden();
+    await expect(page.locator("#projBtn")).toContainText("Start from scratch");
+    await expect.poll(() => page.evaluate<string>("state.cwd")).toBe(root);
+
+    await page.evaluate(() => {
+      (window as any).__keys = [];
+      addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === "Escape") (window as any).__keys.push(e.key); });
+    });
+    await page.locator("#projBtn").click();
+    await expect(pop.locator(`[data-path="${root}"] .tick`)).toHaveCount(1);
+    await pop.locator(".q").fill("local");
+    await pop.locator(".q").press("Enter");
+    await expect(pop).toBeHidden();
+    await expect(page.locator("#projBtn")).toContainText("local");
+    await expect.poll(() => page.evaluate<string>("state.cwd")).toBe(realpathSync(local));
+
+    await page.locator("#projBtn").click();
+    await expect(pop.locator(".q")).toBeFocused();
+    await pop.locator(".q").press("Escape");
+    await expect(pop).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__keys)).toEqual([]);
+  });
+
+  test("hides Start from scratch when scratchDir is empty", async ({ page }) => {
+    await page.route("**/sessions", async (route) => {
+      const resp = await route.fetch();
+      const body = await resp.json();
+      body.scratchDir = "";
+      await route.fulfill({ response: resp, json: body });
+    });
+    await page.goto("/");
+    await expect.poll(() => page.evaluate<string>("state.home")).not.toBe("");
+    await page.locator("#projBtn").click();
+    const pop = page.locator("#projPop");
+    await expect(pop).toBeVisible();
+    await expect(pop).not.toContainText("Start from scratch");
+    await expect(pop.locator("[data-browse]")).toContainText("Open folder");
+  });
+});
