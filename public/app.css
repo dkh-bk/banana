@@ -152,14 +152,14 @@ body.nav #scrim { display: block; position: fixed; inset: 0; z-index: 39; backgr
 .brand img { width: 24px; height: 24px; border-radius: var(--r-sm); flex: none; }
 .new, .search { margin: 0 8px 2px; height: 34px; border: 0; background: transparent; border-radius: var(--r);
   padding: 0 8px; cursor: pointer; text-align: left; font-size: 14px; color: var(--text);
-  display: flex; align-items: center; gap: 10px; transition: background .15s var(--ease), color .15s var(--ease); }
-.search { margin-bottom: 8px; justify-content: space-between; }
-.search > span { display: inline-flex; align-items: center; gap: 10px; }
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; transition: background .15s var(--ease), color .15s var(--ease); }
+.search { margin-bottom: 8px; }
+.new > span, .search > span { display: inline-flex; align-items: center; gap: 10px; }
 .new .ic, .search .ic { width: 16px; height: 16px; color: var(--muted); transition: color .15s var(--ease); }
 .new:hover, .search:hover { background: var(--hover); color: var(--text); }
 .new:hover .ic, .search:hover .ic { color: var(--text); }
-.search kbd { opacity: 0; font-size: 12px; color: var(--muted); margin-left: 4px; transition: opacity .15s var(--ease); }
-.search:hover kbd, .search:focus-visible kbd { opacity: .8; }
+.new kbd, .search kbd { opacity: 0; font-size: 12px; color: var(--muted); margin-left: 4px; transition: opacity .15s var(--ease); }
+.new:hover kbd, .new:focus-visible kbd, .search:hover kbd, .search:focus-visible kbd { opacity: .8; }
 .projects { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 10px; }
 .proj + .proj { margin-top: 10px; }
 /* Project header vs sessions: header is sticky with a folder icon; sessions sit indented on a tree guide line */

@@ -396,6 +396,31 @@ test.describe("UI (no model calls)", () => {
     }
   });
 
+  test("sidebar New and Search show their shortcut on hover, and the New shortcuts start a session", async ({ page }) => {
+    await page.goto("/");
+    for (const [id, keys] of [["#newBtn", "Ctrl Shift O"], ["#searchBtn", "Ctrl K"]]) {
+      const kbd = page.locator(`${id} kbd`);
+      await expect(kbd).toHaveText(keys);
+      await expect(kbd).toHaveCSS("opacity", "0");
+      await page.locator(id).hover();
+      await expect(kbd).toHaveCSS("opacity", "0.8");
+    }
+    await page.evaluate(() => {
+      (window as any).newClicks = 0;
+      document.getElementById("newBtn")!.addEventListener("click", () => (window as any).newClicks++);
+    });
+    const clicks = () => page.evaluate(() => (window as any).newClicks);
+    await page.keyboard.press("Control+Shift+O");
+    expect(await clicks()).toBe(1);
+    await page.keyboard.press("Control+n");
+    expect(await clicks()).toBe(2);
+    await expect(page.locator("#prompt")).toBeFocused();
+    await page.keyboard.press("Control+k");
+    await expect(page.locator("#searchDlg")).toBeVisible();
+    await page.keyboard.press("Control+Shift+O"); // a dialog is open: ignored
+    expect(await clicks()).toBe(2);
+  });
+
   test("sessions whose first message is a big image still show in the sidebar", async ({ request }) => {
     const d = await (await request.get("/sessions")).json();
     expect(d.sessions.every((s: any) => typeof s.cwd === "string" && s.cwd)).toBe(true);

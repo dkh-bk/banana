@@ -1273,6 +1273,15 @@ document.addEventListener("keydown", (e) => {
 });
 $("newBtn").addEventListener("click", () => { closeNav(); newSession(freshCwd()); });
 $("hNew").addEventListener("click", () => newSession(freshCwd()));
+// A browser tab keeps Ctrl+N for itself (only the installed app window passes it on), so Ctrl+Shift+O works everywhere.
+if (!matchMedia("(display-mode: standalone)").matches) $("newBtn").querySelector("kbd").textContent = "Ctrl Shift O";
+addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== (e.shiftKey ? "o" : "n")) return;
+  if (document.querySelector("dialog[open]")) return;
+  e.preventDefault();
+  closeMenu();
+  $("newBtn").click();
+});
 const closeNav = () => document.body.classList.remove("nav");
 $("menuBtn").addEventListener("click", () => document.body.classList.toggle("nav"));
 $("scrim").addEventListener("click", closeNav);
