@@ -26,7 +26,7 @@ const DEFAULT_ACP_MODEL = { agy: "gemini-4-neon-medium" };
 const GO_DEFAULT_MODEL = "deepseek-v4.1-flash";
 const initEnv = loadSavedEnv();
 const state = {
-  home: "", cwd: "", quickChatCwd: "", branch: null, sessionId: null, turns: 0, cost: 0, sessions: [], favorites: [], openTok: 0,
+  home: "", cwd: "", quickChatCwd: "", scratchDir: "", branch: null, sessionId: null, turns: 0, cost: 0, sessions: [], favorites: [], openTok: 0,
   env: initEnv, backend: initEnv, acpModel: "", backends: {},
   lastAcpModel: { agy: "", go: "" },
   lastMode: { claude: "auto", agy: "auto", go: "auto" },
@@ -188,6 +188,13 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const trunc = (s, n = 4000) => (s && s.length > n ? s.slice(0, n) + `\n… (${s.length - n} more chars)` : s);
 const tilde = (p) => (p && state.home && p.startsWith(state.home) ? "~" + p.slice(state.home.length) : p);
 const base = (p) => (p === state.home ? "~" : p.split("/").filter(Boolean).pop() || "/");
+function inScratch(p) {
+  const root = (state.scratchDir || "").replace(/\/+$/, "");
+  if (!root || !p) return false;
+  return p === root || p.startsWith(root + "/");
+}
+const folderName = (p) => (inScratch(p) ? "Scratch" : base(p));
+const freshCwd = () => (inScratch(state.cwd) ? state.scratchDir : state.cwd);
 const ago = (ms) => { const m = (Date.now() - ms) / 60000; return m < 60 ? `${Math.max(1, m | 0)}m` : m < 1440 ? `${(m / 60) | 0}h` : `${(m / 1440) | 0}d`; };
 const dur = (ms) => {
   const s = Math.max(0, Math.round(ms / 1000));

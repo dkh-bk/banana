@@ -234,9 +234,21 @@ $("form").addEventListener("submit", async (e) => {
         ? { backend: state.backend, isNew: true, sessionId: sid, text: body, images: sent.map(({ mediaType, data }) => ({ mediaType, data })), cwd: state.cwd, model: state.acpModel || undefined, mode: $("mode").value || undefined }
         : { sessionId: sid, text: body, images: sent.map(({ mediaType, data }) => ({ mediaType, data })), cwd: state.cwd, model: state.acpModel || undefined, mode: $("mode").value || undefined })
     : { text: body, images: sent.map(({ mediaType, data }) => ({ mediaType, data })), sessionId: sid, isNew, cwd: state.cwd, ...(isGo ? { backend: "go", model: state.acpModel || undefined } : { model: $("model").value }), effort: $("effort").value, mode: $("mode").value };
+  // A pending scratch folder is created on its first send; a failed POST /scratch takes the failed-send path below.
+  let r = null;
+  if (isNew && state.scratchDir && state.cwd === state.scratchDir) {
+    const sr = await post("/scratch").catch((err) => ({ ok: false, status: 0, json: async () => ({ error: err?.message }) }));
+    const j = sr.ok ? await sr.json().catch(() => null) : null;
+    if (j?.cwd) {
+      payload.cwd = j.cwd;
+      if (state.sessionId === sid) { state.cwd = j.cwd; render(); }
+    } else {
+      r = sr.ok ? { ok: false, status: 0, json: async () => ({ error: "No folder returned." }) } : sr;
+    }
+  }
   // A failed send must always clear the busy state, even when the reply is not JSON (proxy error page) or the
   // request never got an answer.
-  const r = await post("/prompt", payload).catch((err) => ({ ok: false, status: 0, json: async () => ({ error: err?.message }) }));
+  if (!r) r = await post("/prompt", payload).catch((err) => ({ ok: false, status: 0, json: async () => ({ error: err?.message }) }));
   if (!r.ok) {
     if (!queueing) { runs.delete(sid); if (isNew && state.sessionId === sid) state.sessionId = null; }
     const j = await r.json().catch(() => null);

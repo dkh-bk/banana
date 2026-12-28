@@ -29,7 +29,8 @@ async function updateAt() {
   const ta = $("prompt"), v = ta.value, pos = ta.selectionStart;
   const m = ta.selectionStart === ta.selectionEnd && /(^|\s)@([^\s@]*)$/.exec(v.slice(0, pos));
   if (!m || !state.cwd) return closeAt();
-  const cwd = state.cwd, paths = await mentionPaths(cwd);
+  const cwd = state.cwd, pendingScratch = !!state.scratchDir && cwd === state.scratchDir;
+  const paths = pendingScratch ? [] : await mentionPaths(cwd);
   if (ta.value !== v || state.cwd !== cwd) return; // typed on while loading; that input event takes over
   const q = m[2].toLowerCase(), hits = [];
   const isStart = m.index === 0 && m[1] === "";

@@ -1,7 +1,8 @@
 // Session list (sidebar), transcripts, and per-session actions (rename, fork, pin, archive, delete, open in app).
 import { execFile } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { mkdir, open, readdir, readFile, stat, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { listSessions, getSessionMessages, getSessionInfo, renameSession, forkSession, archiveSession, deleteSession, tagSession } from "@anthropic-ai/claude-agent-sdk";
 import { HOME, UUID, json, readJson, safeDir, cwdFromFile, type Route } from "../lib/http.js";
 import { logTestSession } from "../lib/e2e-log.js";
@@ -270,6 +271,19 @@ async function writeFavorites(folders: string[]): Promise<void> {
   await writeFile(file, JSON.stringify({ folders }, null, 2) + "\n", "utf8");
 }
 
+function scratchRoot(): string {
+  return process.env.SCRATCH_DIR || join(HOME, ".local", "share", "banana", "scratch");
+}
+
+async function ensureScratchRoot(): Promise<string> {
+  const dir = scratchRoot();
+  const real = resolve(dir);
+  // Outside home: skip creating it so safeDir rejects it with its own message.
+  if (real !== HOME && !real.startsWith(HOME + sep)) return safeDir(dir);
+  await mkdir(dir, { recursive: true });
+  return safeDir(dir);
+}
+
 function quickChatDir(): string {
   return process.env.QUICK_CHAT_DIR || join(HOME, ".cache", "claude-sdk-app", "quick-chat");
 }
@@ -304,7 +318,7 @@ async function addQuickChatKept(sid: string): Promise<void> {
 
 export const routes: Route[] = [
   { method: "GET", match: "/sessions", handle: async (req, res, url) => {
-    const [sessions, acpSessions, acpBackendsMeta, favorites, quickChatCwd, keptQuick, goAvailable, goModelList] = await Promise.all([
+    const [sessions, acpSessions, acpBackendsMeta, favorites, quickChatCwd, keptQuick, goAvailable, goModelList, scratchDir] = await Promise.all([
       listSessions({ limit: 300 }), // all projects; grouped by cwd in the browser
       listAllAcpSessions(),
       acpBackends(),
@@ -313,6 +327,7 @@ export const routes: Route[] = [
       readQuickChatKept(),
       goKey().then((k) => !!k),
       goModels(),
+      ensureScratchRoot().catch(() => ""),
     ]);
     // ?with=<id>: the session the page was opened on by a link, listed even when it is archived or past the limit
     const linked = url.searchParams.get("with") ?? "";
@@ -355,16 +370,22 @@ export const routes: Route[] = [
     // the sidebar shows one backend at a time, so only a parent of the same one counts
     const parents = readParents() ?? {}, sameBackend = new Map<string, Set<string>>();
     for (const s of listed) (sameBackend.get(s.backend) ?? sameBackend.set(s.backend, new Set()).get(s.backend)!).add(s.id);
+    const inScratch = (p?: string) => !!scratchDir && !!p && (p === scratchDir || p.startsWith(scratchDir + sep));
     json(res, 200, {
       home: HOME,
       defaultCwd: process.cwd(),
       quickChatCwd,
+      scratchDir,
       modes: MODES,
       models: MODELS,
       efforts: EFFORTS,
       backends,
       favorites,
-      sessions: listed.map((s) => ({ ...s, parent: shownParent(s.id, parents, sameBackend.get(s.backend)!) })),
+      sessions: listed.map((s) => ({
+        ...s,
+        groupCwd: inScratch(s.cwd) ? scratchDir : (s as any).groupCwd,
+        parent: shownParent(s.id, parents, sameBackend.get(s.backend)!),
+      })),
     });
   } },
   { method: "GET", match: /^\/sessions\/[0-9a-f-]{36}\/image\/[0-9a-f-]{36}\/\d+$/, handle: async (req, res, url) => {
@@ -538,6 +559,28 @@ export const routes: Route[] = [
       return json(res, 404, { error: "Not found" });
     }
     json(res, 200, { ok: true });
+  } },
+  { method: "POST", match: "/scratch", handle: async (req, res) => {
+    let root: string;
+    try {
+      root = await ensureScratchRoot();
+    } catch (err) {
+      return json(res, 500, { error: err instanceof Error ? err.message : String(err) });
+    }
+    const d = new Date();
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    for (let i = 0; i < 5; i++) {
+      const dir = join(root, `scratch-${date}-${randomBytes(3).toString("hex")}`);
+      try {
+        await mkdir(dir);
+        return json(res, 200, { cwd: dir });
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "EEXIST") {
+          return json(res, 500, { error: err instanceof Error ? err.message : String(err) });
+        }
+      }
+    }
+    json(res, 500, { error: "Could not create a scratch folder." });
   } },
   { method: "POST", match: "/favorites", handle: async (req, res) => {
     let body: any;

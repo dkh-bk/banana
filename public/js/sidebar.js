@@ -342,7 +342,7 @@ function greetingByHour() {
 function emptyView(settled) {
   const pmap = new Map();
   for (const s of state.sessions) {
-    if (s.cwd && (!pmap.has(s.cwd) || s.lastModified > pmap.get(s.cwd))) pmap.set(s.cwd, s.lastModified);
+    if (s.cwd && !inScratch(s.cwd) && (!pmap.has(s.cwd) || s.lastModified > pmap.get(s.cwd))) pmap.set(s.cwd, s.lastModified);
   }
   const isFav = state.favorites.length > 0;
   const list = isFav
@@ -367,6 +367,7 @@ function emptyView(settled) {
     : "";
   const today = new Date().setHours(0, 0, 0, 0), todays = state.sessions.filter((s) => s.lastModified >= today);
   const nProj = new Set(todays.map((s) => s.cwd)).size;
+  const pendingScratch = !!state.scratchDir && state.cwd === state.scratchDir;
   const statHtml = todays.length
     ? `<div class="empty-stat"${st()}>Today: <b>${todays.length}</b> ${todays.length === 1 ? "session" : "sessions"} · <b>${nProj}</b> ${nProj === 1 ? "project" : "projects"}</div>`
     : "";
@@ -374,7 +375,7 @@ function emptyView(settled) {
     `<div class="empty-hero">` +
       `<div class="empty-mk"${st()}>${monkeyHTML("idle", 76)}<span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span></div>` +
       `<b class="empty-greet"${st()}>${esc(greetingByHour())}</b>` +
-      `<div class="empty-sub"${st()}><span>New session</span><span class="sep">·</span><span class="mono">${esc(tilde(state.cwd))}</span></div>` +
+      `<div class="empty-sub"${st()}><span>New session</span><span class="sep">·</span>${pendingScratch ? `<span>new empty folder</span>` : `<span class="mono">${esc(tilde(state.cwd))}</span>`}</div>` +
       statHtml +
     `</div>` +
     projsHtml +
@@ -441,7 +442,7 @@ function rowHtml(s, picking, nested = 0, away = false) {
   const info = nested
     ? `<button type="button" class="nest" aria-expanded="${!folded}" title="Show or hide nested sessions">${icon("chevron-right", 11)}${nested} nested<i class="dot"></i></button>`
     : away
-      ? `<span class="from" title="${esc(tilde(s.cwd))}">${icon("folder", 11)}${esc(base(groupKey(s)))}</span>`
+      ? `<span class="from" title="${esc(tilde(s.cwd))}">${icon("folder", 11)}${esc(folderName(groupKey(s)))}</span>`
       : s.branch ? `<span>⎇ ${esc(s.branch)}</span>` : "";
   return `<div class="s${picking && sel.ids.has(s.id) ? " picked" : ""}${folded ? " folded" : ""}" data-id="${esc(s.id)}" data-cwd="${esc(s.cwd)}" data-branch="${esc(s.branch ?? "")}" data-backend="${esc(s.backend || "claude")}">
         <span class="t">${picking ? '<span class="ck"></span>' : ""}<span class="st"></span>${s.pinned ? `<span class="pin">${icon("pin", 12)}</span>` : ""}${badge}${esc(s.title || "(untitled)")}</span>
@@ -451,6 +452,7 @@ function rowHtml(s, picking, nested = 0, away = false) {
 function applySessions(d) {
   state.home = d.home; state.sessions = d.sessions;
   if (d.quickChatCwd) state.quickChatCwd = d.quickChatCwd;
+  if ("scratchDir" in d) state.scratchDir = d.scratchDir ?? "";
   state.favorites = d.favorites ?? state.favorites;
   if (d.backends) {
     state.backends = d.backends;
@@ -523,9 +525,10 @@ function applySessions(d) {
     const faved = favSet.has(cwd);
     const favLast = faved && idx === favCount - 1 && hasRest;
     const favLabel = faved ? "Remove from favorites" : "Add to favorites";
+    const scratch = inScratch(cwd);
     return `
     <details class="proj${picking ? " selecting" : ""}${faved ? " faved" : ""}${favLast ? " fav-last" : ""}" data-cwd="${esc(cwd)}"${isOpen(cwd, picking) ? " open" : ""}>
-      <summary title="${esc(cwd)}"><span class="pic">${icon("folder", 15)}</span><span class="pname">${esc(base(cwd))}</span><button class="fav${popping === cwd ? " pop" : ""}" data-fav="${esc(cwd)}" title="${favLabel}" aria-label="${favLabel}">${icon("star", 15)}</button><span class="count">${list.length || ""}</span>
+      <summary title="${esc(cwd)}"><span class="pic">${icon(scratch ? "square-pen" : "folder", 15)}</span><span class="pname">${esc(folderName(cwd))}</span>${scratch ? "" : `<button class="fav${popping === cwd ? " pop" : ""}" data-fav="${esc(cwd)}" title="${favLabel}" aria-label="${favLabel}">${icon("star", 15)}</button>`}<span class="count">${list.length || ""}</span>
         ${list.length ? `<button class="selbtn" data-sel="${esc(cwd)}" title="${picking ? "Stop selecting" : "Select sessions"}" aria-label="${picking ? "Stop selecting" : "Select sessions"}">${icon(picking ? "x" : "square-check", 16)}</button>` : ""}
         <button class="plus" data-new="${esc(cwd)}" title="New session in ${esc(tilde(cwd))}" aria-label="New session in ${esc(tilde(cwd))}">${icon("plus", 16)}</button></summary>
       ${list.filter((s) => !isNested(s, ids)).map((top) => {
@@ -608,7 +611,7 @@ async function bulk(action) {
   }
   if (failed.length) alert(`${failed.length} session(s) failed: ${[...new Set(failed)].join("; ")}`);
   sel = null;
-  if (todo.includes(state.sessionId)) await newSession(state.cwd);
+  if (todo.includes(state.sessionId)) await newSession(freshCwd());
   await loadSessions();
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && sel && !sel.busy && !menuEl && !e.target.closest("input, textarea, dialog")) { sel = null; redrawSessions(); } });
@@ -1095,7 +1098,7 @@ function openMenu(row, btn) {
         if (!confirm(`Delete "${label}"? This cannot be undone.`)) return;
         await sessAct(id, "delete");
       }
-      if ((k === "archive" || k === "delete") && state.sessionId === id) await newSession(state.cwd);
+      if ((k === "archive" || k === "delete") && state.sessionId === id) await newSession(freshCwd());
       await loadSessions();
     } catch {}
   };
@@ -1268,8 +1271,8 @@ document.addEventListener("keydown", (e) => {
   const m = (menuEl._acp ? { s: "select", d: "delete", c: "continue" } : { p: "pin", r: "rename", f: "fork", s: "select", a: "archive", d: "delete", c: "continue", n: "nest", ...(menuEl.querySelector('[data-k="top"]') && { t: "top" }) })[k];
   if (m) { e.preventDefault(); menuEl._run(m); }
 });
-$("newBtn").addEventListener("click", () => { closeNav(); newSession(state.cwd); });
-$("hNew").addEventListener("click", () => newSession(state.cwd));
+$("newBtn").addEventListener("click", () => { closeNav(); newSession(freshCwd()); });
+$("hNew").addEventListener("click", () => newSession(freshCwd()));
 const closeNav = () => document.body.classList.remove("nav");
 $("menuBtn").addEventListener("click", () => document.body.classList.toggle("nav"));
 $("scrim").addEventListener("click", closeNav);
