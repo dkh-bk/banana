@@ -270,11 +270,13 @@ async function refreshFiles() {
 }
 addEventListener("beforeunload", (e) => { if (parked.size || [...FP.cache.values()].some(dirty)) e.preventDefault(); });
 function showFiles(on) {
+  const was = $("files").hidden, same = FP.cwd === state.cwd;
   $("files").hidden = !on;
   $("filesBtn").classList.toggle("on", on);
   localStorage.setItem("files", on ? "1" : "");
   syncSide();
   syncFiles();
+  if (was && on && same) refreshFiles(); // hidden panels skip refreshes: catch up after a branch switch
 }
 $("filesBtn").addEventListener("click", () => showFiles($("files").hidden));
 $("fClose").addEventListener("click", () => showFiles(false));

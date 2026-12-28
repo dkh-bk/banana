@@ -959,6 +959,7 @@ function render() {
   $("hCwd").title = state.cwd;
   $("hBranch").hidden = !state.branch;
   $("hBranch").textContent = "⎇ " + state.branch;
+  if (typeof syncBranch === "function") syncBranch();
   if (state.backend === "claude") {
     $("hMode").textContent = MODE_LABEL[$("mode").value] || $("mode").value;
     $("hMode").classList.remove("agy-pill");

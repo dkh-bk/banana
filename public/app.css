@@ -2089,3 +2089,20 @@ details.sysnote { display: block; }
 .mr-nchip { font-size: 11.5px; color: var(--muted); }
 #nSend.agy { background: var(--agy); } #nSend.go { background: var(--go); } #nSend.claude { background: var(--claude); }
 #nSend.stop { background: var(--text); }
+
+/* Branch switch menu (header pill) */
+button.pill { font: inherit; font-size: 12px; color: inherit; cursor: pointer; flex-shrink: 0; }
+button.pill:hover, button.pill.on { background: var(--active); }
+.bmenu { padding: 0; overflow: hidden; }
+.bmenu input { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; outline: 0; }
+.blist { max-height: 260px; overflow: auto; padding: 4px; }
+.brow { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.brow:hover:not(:disabled), .brow:focus-visible { background: var(--hover); }
+.brow:disabled { cursor: default; color: var(--muted); }
+.brow .ck { width: 14px; flex-shrink: 0; color: var(--accent); }
+.brow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brow .ago { color: var(--muted); font-size: 12px; flex-shrink: 0; }
+.bnote { padding: 8px 12px; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.bnote.err { background: var(--del); color: var(--text); white-space: pre-wrap; }
+.bnote code { display: block; margin-top: 4px; font-size: 12px; }
+@media (min-width: 761px) { .bmenu { width: min(330px, calc(100% - 24px)); } }
