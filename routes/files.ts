@@ -1,8 +1,10 @@
-// Folder picker (/dirs) and the Files panel: tree, file list for the fuzzy filter, read-only viewer.
-import { readFile, readdir, realpath, stat } from "node:fs/promises";
+// Folder picker (/dirs) and the Files panel: tree, file list for the fuzzy filter, viewer and saving edits.
+import { isUtf8 } from "node:buffer";
+import { createHash } from "node:crypto";
+import { readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
-import { HOME, json, safeDir, gitBranch, type Route } from "../lib/http.js";
+import { HOME, json, readJson, safeDir, gitBranch, trusted, type Route } from "../lib/http.js";
 
 // Same trust as /dirs: any path inside $HOME (symlinks resolved). `rel` may be relative to the session folder or absolute.
 async function safePath(root: string, rel: unknown): Promise<string> {
@@ -80,6 +82,7 @@ const IMAGE_EXT: Record<string, string> = {
   ".svg": "image/svg+xml", ".ico": "image/x-icon", ".avif": "image/avif", ".bmp": "image/bmp",
 };
 const MAX_VIEW = 1 << 20; // 1 MB
+const revOf = (buf: Buffer) => createHash("sha256").update(buf).digest("hex");
 
 async function readForView(path: string) {
   const s = await stat(path);
@@ -88,7 +91,7 @@ async function readForView(path: string) {
   if (s.size > MAX_VIEW) return { tooBig: true, size: s.size };
   const buf = await readFile(path);
   if (buf.subarray(0, 8000).includes(0)) return { binary: true, size: s.size };
-  return { text: buf.toString("utf8"), size: s.size };
+  return { text: buf.toString("utf8"), size: s.size, rev: revOf(buf), utf8: isUtf8(buf) };
 }
 
 export const routes: Route[] = [
@@ -116,5 +119,20 @@ export const routes: Route[] = [
       res.writeHead(200, { "content-type": type, "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
         "x-content-type-options": "nosniff", "cache-control": "no-cache" }).end(await readFile(path));
     } else json(res, 404, { error: "Not found" });
+  } },
+  // Save an edit. `rev` is the version the edit started from: if the file changed since, nothing is written.
+  { method: "PUT", match: "/files/write", handle: async (req, res, url) => {
+    if (!trusted(req, true)) return json(res, 403, { error: "Forbidden" });
+    const path = await safePath(await safeDir(url.searchParams.get("cwd")), url.searchParams.get("path"));
+    req.setEncoding("utf8"); // readJson joins chunks as strings: a character split between two chunks would be corrupted
+    const { text, rev } = await readJson(req, MAX_VIEW * 7); // JSON can escape one byte as six characters
+    if (typeof text !== "string" || typeof rev !== "string") return json(res, 400, { error: "Body must be { text, rev }." });
+    const buf = Buffer.from(text, "utf8");
+    if (buf.length > MAX_VIEW) return json(res, 413, { error: "File is too big to save (limit 1 MB)." });
+    const now = revOf(await readFile(path));
+    if (now !== rev) return json(res, 409, { error: "This file changed on disk.", rev: now });
+    await writeFile(path, buf); // in place, so the mode, owner and symlinks stay
+    statusCache.clear();
+    json(res, 200, { rev: revOf(buf), size: buf.length });
   } },
 ];

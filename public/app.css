@@ -974,12 +974,23 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 .fmd img { max-width: 100%; height: auto; vertical-align: middle; }
 .fcrumb .sep { opacity: .6; }
 .fcode { flex: 1; min-height: 0; overflow: auto; background: var(--code); }
-.fsrc { display: flex; min-width: max-content; }
+.fsrc { display: flex; min-width: max-content; min-height: 100%; }
 .fsrc pre { margin: 0; padding: 8px 0; line-height: 1.55; }
-.fsrc .gut { position: sticky; left: 0; text-align: right; padding: 8px 10px 8px 12px; color: var(--muted); opacity: .75;
+.fsrc .gut { position: sticky; left: 0; z-index: 1; text-align: right; padding: 8px 10px 8px 12px; color: color-mix(in srgb, var(--muted) 75%, var(--code));
   background: var(--code); user-select: none; border-right: 1px solid var(--line); }
 .fsrc .src { padding-left: 12px; padding-right: 24px; background: none; }
 .fsrc .src code { font: inherit; }
+/* editor: a transparent textarea exactly over the highlighted text, so both need the same font, padding and line height */
+.fedit { position: relative; flex: 1; }
+.fedit textarea { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 8px 24px 8px 12px; border: 0; outline: 0; border-radius: 0;
+  resize: none; overflow: hidden; background: none; color: transparent; caret-color: var(--text); font: inherit; line-height: 1.55; white-space: pre; }
+.fedit textarea::selection { background: color-mix(in srgb, var(--accent-blue) 30%, transparent); }
+.ftab .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+.fbtn { font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; background: var(--card); color: var(--text); cursor: pointer; flex-shrink: 0; }
+.fbtn.main { border-color: transparent; background: var(--accent); color: var(--accent-ink); }
+.fbtn[hidden], .fwarn[hidden] { display: none; }
+.fwarn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; font-size: 13px; background: var(--del); border-bottom: 1px solid var(--line); flex-shrink: 0; }
+.fwarn span { flex: 1; min-width: 180px; }
 .fimg { padding: 16px; } .fimg img { max-width: 100%; background: repeating-conic-gradient(#8882 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
 .fempty { height: 100%; min-height: 160px; display: grid; place-content: center; justify-items: center; gap: 4px; text-align: center;
   color: var(--muted); padding: 20px; font-size: 13px; }

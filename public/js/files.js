@@ -1,6 +1,7 @@
 // Files panel. Classic script: shares globals with the other public/js files; load order is in index.html.
-// ---------- Files panel: lazy tree, fuzzy filter, read-only viewer — all for the session folder (state.cwd) ----------
+// ---------- Files panel: lazy tree, fuzzy filter, viewer with in-place editing — all for the session folder (state.cwd) ----------
 const FP = { cwd: null, kids: new Map(), open: new Set(), list: null, tabs: [], active: null, cache: new Map(), sel: 0, matches: [], src: new Set() };
+const parked = new Map(); // project folder → its tabs with unsaved text, while another project is shown
 const isMd = (p) => /^(md|markdown)$/.test(extOf(p));
 const fqs = (o) => "?" + new URLSearchParams({ cwd: FP.cwd, ...o });
 const SVG = (d) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -68,10 +69,74 @@ async function ensureList() {
   if (cwd === FP.cwd) { FP.list = l; renderTree(); }
 }
 
+// Unsaved text lives in the cached file as `draft` (always with \n, like a textarea); `crlf` puts the line endings back on save.
+const dirty = (d) => typeof d?.draft === "string";
+async function readFileData(p) {
+  const d = await getJson("/files/read" + fqs({ path: p }));
+  if (typeof d.text !== "string") return d;
+  const rest = d.text.replace(/\r\n/g, "");
+  d.crlf = rest.length !== d.text.length;
+  d.locked = !d.utf8 ? "not UTF-8" : rest.includes("\r") || (d.crlf && rest.includes("\n")) ? "mixed line endings" : "";
+  d.text = d.text.replace(/\r\n?/g, "\n");
+  return d;
+}
+const highlight = (p, text) => {
+  const lang = langOf(p);
+  try { if (lang && window.hljs?.getLanguage(lang) && text.length < 400_000) return hljs.highlight(text, { language: lang, ignoreIllegals: true }).value; } catch {}
+  return esc(text);
+};
+const gutter = (text) => Array.from({ length: Math.max(1, text.split("\n").length - (text.endsWith("\n") ? 1 : 0)) }, (_, i) => i + 1).join("\n");
+let hlTimer;
+function onEdit(p, d, text) {
+  const was = dirty(d);
+  d.draft = text === d.text ? undefined : text;
+  const code = $("fCode").querySelector(".src code");
+  clearTimeout(hlTimer);
+  // the extra line break gives a last empty line its height
+  if (text.length < 20_000) code.innerHTML = highlight(p, text) + "\n";
+  else {
+    code.textContent = text + "\n"; // big file: plain while typing, colors when the typing stops
+    hlTimer = setTimeout(() => { if (code.isConnected) code.innerHTML = highlight(p, text) + "\n"; }, 300);
+  }
+  $("fCode").querySelector(".gut").textContent = gutter(text);
+  if (was !== dirty(d)) { renderTabs(); syncSave(d); }
+}
+function syncSave(d) { for (const id of ["fSave", "fDiscard"]) if ($(id)) $(id).hidden = !dirty(d); }
+function renderWarn(d) {
+  const w = d?.warn;
+  $("fWarn").hidden = !w;
+  if (!w) return;
+  $("fWarn").innerHTML = `<span>${esc(w.msg)}</span>` + w.acts.map(([label], i) => `<button type="button" class="fbtn" data-i="${i}">${esc(label)}</button>`).join("");
+}
+function warnFile(p, d, msg, acts) { d.warn = { msg, acts }; if (FP.cache.get(p) === d && FP.active === p) renderWarn(d); }
+const clearWarn = (p, d) => { d.warn = null; if (FP.active === p) renderWarn(d); };
+function reloadFromDisk(p) { FP.cache.delete(p); return openFile(p); }
+async function saveFile(p, d, rev = d.rev) {
+  if (!dirty(d) || d.saving) return;
+  const sent = d.draft, url = "/files/write" + fqs({ path: p });
+  d.saving = true;
+  try {
+    const r = await checkAuth(await fetch(url, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: d.crlf ? sent.replace(/\n/g, "\r\n") : sent, rev }) }));
+    const j = await r.json();
+    if (r.status === 409) return warnFile(p, d, "This file changed on disk since you opened it. Nothing was saved.",
+      [["Load the disk version", () => reloadFromDisk(p)], ["Overwrite with mine", () => saveFile(p, d, j.rev)]]);
+    if (!r.ok) throw new Error(j.error);
+    Object.assign(d, { text: sent, rev: j.rev, size: j.size, warn: null });
+    if (d.draft === sent) d.draft = undefined; // else the user typed on while it was saving
+    if (FP.cache.get(p) !== d) return;
+    renderTabs();
+    if (FP.active === p) { syncSave(d); renderWarn(d); }
+    await reloadTree();
+  } catch (err) {
+    warnFile(p, d, `Not saved: ${err.message}`, [["Try again", () => saveFile(p, d)]]);
+  } finally { d.saving = false; }
+}
+
 function renderTabs() {
   $("files").classList.toggle("hasfile", !!FP.active);
-  $("fTabs").innerHTML = FP.tabs.map((p) => `<div class="ftab${p === FP.active ? " on" : ""}" data-p="${esc(p)}" title="${esc(p)}"><span>${esc(baseOf(p))}</span><button type="button" data-x="1" aria-label="Close">${icon("x", 12)}</button></div>`).join("");
+  $("fTabs").innerHTML = FP.tabs.map((p) => `<div class="ftab${p === FP.active ? " on" : ""}" data-p="${esc(p)}" title="${esc(p)}"><span>${esc(baseOf(p))}</span>${dirty(FP.cache.get(p)) ? '<i class="dot" title="Unsaved changes"></i>' : ""}<button type="button" data-x="1" aria-label="Close">${icon("x", 12)}</button></div>`).join("");
   $("fCrumb").hidden = !FP.active;
+  renderWarn(FP.cache.get(FP.active));
   if (!FP.active) $("fCode").innerHTML = `<div class="fempty">${FILE_ICONS.dir}<b>Open files appear here</b><span>Pick a file in the tree, or click a file path in the conversation.</span></div>`;
 }
 // HTML inside a previewed markdown file (README headers, badges): allowlisted tags and attributes only, relative images served from the project.
@@ -106,8 +171,11 @@ function safeHtml(html, p) {
   return single ? body.innerHTML.replace(/<\/[a-z][\w-]*>$/i, "") : body.innerHTML;
 }
 function renderCode(p, d) {
+  const text = d.draft ?? d.text;
   const mdOk = isMd(p) && typeof d.text === "string", preview = mdOk && !FP.src.has(p);
   $("fCrumb").innerHTML = `<span class="fpath" title="${esc(p)}">${tilde(p).split("/").map(esc).join('<span class="sep"> / </span>')}</span>`
+    + (d.locked ? `<span title="Saving would change the whole file: ${d.locked}">Read only</span>` : "")
+    + '<button type="button" class="fbtn" id="fDiscard" hidden>Discard</button><button type="button" class="fbtn main" id="fSave" title="Ctrl+S" hidden>Save</button>'
     + (mdOk ? `<span class="fmode" id="fMode" role="group" aria-label="View mode">`
       + `<button type="button" data-v="preview" class="${preview ? "on" : ""}" title="Preview" aria-label="Preview" aria-pressed="${preview}">${icon("eye", 15)}</button>`
       + `<button type="button" data-v="source" class="${preview ? "" : "on"}" title="Source" aria-label="Source" aria-pressed="${!preview}">${icon("code", 15)}</button></span>` : "");
@@ -117,15 +185,15 @@ function renderCode(p, d) {
   else if (d.image) html = `<div class="fimg"><img src="/files/raw${fqs({ path: p, v: Date.now() })}" alt="${esc(baseOf(p))}"></div>`;
   else if (d.tooBig) html = `<div class="fempty"><b>File is too big to show</b><span>${kb} (limit 1 MB)</span></div>`;
   else if (d.binary) html = `<div class="fempty"><b>Binary file</b><span>${kb}</span></div>`;
-  else if (preview) html = `<div class="fmd text">${md(d.text, false, (h) => safeHtml(h, p))}</div>`;
+  else if (preview) html = `<div class="fmd text">${md(text, false, (h) => safeHtml(h, p))}</div>`;
   else {
-    const lang = langOf(p);
-    let code = null;
-    try { if (lang && window.hljs?.getLanguage(lang) && d.text.length < 400_000) code = hljs.highlight(d.text, { language: lang, ignoreIllegals: true }).value; } catch {}
-    const n = Math.max(1, d.text.split("\n").length - (d.text.endsWith("\n") ? 1 : 0));
-    html = `<div class="fsrc"><pre class="gut mono">${Array.from({ length: n }, (_, i) => i + 1).join("\n")}</pre><pre class="src mono hljs"><code>${code ?? esc(d.text)}</code></pre></div>`;
+    html = `<div class="fsrc"><pre class="gut mono">${gutter(text)}</pre><div class="fedit mono"><pre class="src mono hljs"><code>${highlight(p, text)}\n</code></pre>`
+      + (d.locked ? "" : `<textarea class="mono" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Edit ${esc(baseOf(p))}"></textarea>`) + "</div></div>";
   }
   $("fCode").innerHTML = html;
+  const ta = $("fCode").querySelector("textarea");
+  if (ta) { ta.value = text; ta.addEventListener("input", () => onEdit(p, d, ta.value)); }
+  syncSave(d);
   $("fCode").scrollTo(0, 0);
 }
 async function openFile(p) {
@@ -137,12 +205,21 @@ async function openFile(p) {
   let d = FP.cache.get(p);
   if (!d) {
     $("fCode").innerHTML = '<div class="fempty">Loading…</div>';
-    try { d = await getJson("/files/read" + fqs({ path: p })); } catch (err) { d = { error: err.message }; }
-    FP.cache.set(p, d);
+    const cwd = FP.cwd;
+    try { d = await readFileData(p); } catch (err) { d = { error: err.message }; }
+    if (FP.cwd !== cwd) return;
+    if (FP.cache.has(p)) d = FP.cache.get(p); // opened twice: the first answer may already hold typed text
+    else FP.cache.set(p, d);
+    renderTabs();
   }
   if (FP.active === p) renderCode(p, d);
 }
-function closeTab(p) {
+function closeTab(p, force) {
+  const d = FP.cache.get(p);
+  if (dirty(d) && !force) {
+    openFile(p);
+    return warnFile(p, d, "Close without saving your changes?", [["Keep editing", () => clearWarn(p, d)], ["Close without saving", () => closeTab(p, true)]]);
+  }
   const i = FP.tabs.indexOf(p);
   FP.tabs.splice(i, 1); FP.cache.delete(p);
   if (FP.active === p) { FP.active = FP.tabs[Math.min(i, FP.tabs.length - 1)] ?? null; if (FP.active) return openFile(FP.active); }
@@ -152,24 +229,42 @@ function closeTab(p) {
 // The panel follows the session folder; switching to another folder starts fresh (tabs belong to a project).
 async function syncFiles() {
   if ($("files").hidden || !state.cwd || FP.cwd === state.cwd) return;
-  Object.assign(FP, { cwd: state.cwd, tabs: [], active: null, list: null, sel: 0 });
-  FP.kids.clear(); FP.open.clear(); FP.cache.clear(); FP.src.clear();
+  const unsaved = FP.tabs.filter((p) => dirty(FP.cache.get(p)));
+  if (unsaved.length) parked.set(FP.cwd, unsaved.map((p) => [p, FP.cache.get(p)]));
+  const back = parked.get(state.cwd) ?? [];
+  parked.delete(state.cwd);
+  Object.assign(FP, { cwd: state.cwd, tabs: back.map(([p]) => p), active: back[0]?.[0] ?? null, list: null, sel: 0, cache: new Map(back) });
+  FP.kids.clear(); FP.open.clear(); FP.src.clear();
   $("fq").value = "";
   renderTabs();
+  if (FP.active) renderCode(FP.active, FP.cache.get(FP.active));
   $("fTree").innerHTML = '<div class="fnote">Loading…</div>';
   try { await loadDir(""); } catch (err) { $("fTree").innerHTML = `<div class="fnote">${esc(err.message)}</div>`; return; }
   renderTree();
 }
+async function reloadTree() {
+  const cwd = FP.cwd, kids = new Map(), dirs = ["", ...FP.open];
+  await Promise.all(dirs.map(async (r) => { try { kids.set(r, (await getJson("/files/tree" + fqs({ path: r }))).entries); } catch { FP.open.delete(r); } }));
+  if (FP.cwd !== cwd) return;
+  FP.kids = kids;
+  renderTree();
+}
+// Runs after every turn too, so it must keep unsaved text, and the caret when the open file did not change.
 async function refreshFiles() {
   if ($("files").hidden || !FP.cwd) return;
-  FP.list = null; FP.cache.clear();
-  const kids = new Map(), dirs = ["", ...FP.open];
-  await Promise.all(dirs.map(async (r) => { try { kids.set(r, (await getJson("/files/tree" + fqs({ path: r }))).entries); } catch { FP.open.delete(r); } }));
-  FP.kids = kids;
+  FP.list = null;
+  for (const [p, d] of FP.cache) if (p !== FP.active && !dirty(d)) FP.cache.delete(p);
+  await reloadTree();
   if ($("fq").value.trim()) ensureList().catch(() => {});
-  renderTree();
-  if (FP.active) openFile(FP.active);
+  const p = FP.active, old = FP.cache.get(p), cwd = FP.cwd;
+  if (!old || dirty(old)) return;
+  let d;
+  try { d = await readFileData(p); } catch (err) { d = { error: err.message }; }
+  if (FP.cwd !== cwd || FP.cache.get(p) !== old || dirty(old) || (d.rev && d.rev === old.rev)) return;
+  FP.cache.set(p, d);
+  if (FP.active === p) renderCode(p, d);
 }
+addEventListener("beforeunload", (e) => { if (parked.size || [...FP.cache.values()].some(dirty)) e.preventDefault(); });
 function showFiles(on) {
   $("files").hidden = !on;
   $("filesBtn").classList.toggle("on", on);
@@ -198,11 +293,21 @@ $("fTabs").addEventListener("click", (e) => {
 });
 // Markdown files open as a rendered preview; the crumb button switches to source and back (remembered per file).
 $("fCrumb").addEventListener("click", (e) => {
+  if (e.target.id === "fSave") return void saveFile(FP.active, FP.cache.get(FP.active));
+  if (e.target.id === "fDiscard") return void reloadFromDisk(FP.active);
   const b = e.target.closest("#fMode button"); if (!b || !FP.active) return;
   const p = FP.active, src = b.dataset.v === "source";
   if (src === FP.src.has(p)) return;
   if (src) FP.src.add(p); else FP.src.delete(p);
   const d = FP.cache.get(p); if (d) renderCode(p, d);
+});
+$("fWarn").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-i]"); if (b) FP.cache.get(FP.active)?.warn?.acts[b.dataset.i][1]();
+});
+$("files").addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s" && FP.active) {
+    e.preventDefault(); saveFile(FP.active, FP.cache.get(FP.active) ?? {});
+  } else if (e.target.closest(".fedit") && !e.ctrlKey && !e.metaKey) e.stopPropagation(); // typed keys must not answer a permission card (y, n, a) or stop the agent (Esc)
 });
 // Inside the preview: code-block copy buttons and file paths work like in the conversation.
 $("fCode").addEventListener("click", (e) => {
