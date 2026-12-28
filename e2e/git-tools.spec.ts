@@ -294,3 +294,46 @@ test("the pill shows the real branch, also after the branch changed outside the 
   await setCwd(DIR);
   await expect(page.locator("#hBranch")).toHaveText("⎇ other");
 });
+
+test("branch menu by keyboard, and a long branch name does not push the header out", async ({ page }) => {
+  const long = "feat/" + "a-very-long-branch-name-".repeat(8) + "end";
+  write("app.txt", "x\n");
+  commit("main", "2026-01-01T00:00:00Z");
+  git(["branch", long]);
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await page.goto("/");
+  await booted(page);
+  await page.evaluate((c) => { (0, eval)("state").cwd = c; (0, eval)("render")(); }, DIR);
+  const pill = page.locator("#hBranch"), menu = page.locator(".bmenu");
+  await expect(pill).toHaveText("⎇ main");
+  expect(await pill.evaluate((b) => b.scrollWidth - b.clientWidth)).toBe(0); // a short name is not cut
+  await pill.click();
+  await expect(menu.locator(".brow")).toHaveCount(2);
+  await pill.click();
+  await expect(menu).toHaveCount(0);
+  await pill.click();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(pill).toBeFocused();
+  await pill.click();
+  await expect(menu.locator(".brow")).toHaveCount(2);
+  await page.keyboard.type("very-long");
+  await page.keyboard.press("Enter");
+  await expect(pill).toHaveText("⎇ " + long);
+  expect(await page.locator("header").evaluate((h) => h.scrollWidth - h.clientWidth)).toBe(0);
+  await expect(page.locator("#scBtn")).toBeInViewport({ ratio: 1 });
+});
+
+test("history view: Load more adds the older commits, and a diff has no empty last line", async ({ page }) => {
+  for (let i = 1; i <= 52; i++) { write("f.txt", `line ${i}\n`); commit(`c${i}`, new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString()); }
+  await open(page, "f.txt");
+  await page.locator("#fHist").click();
+  const rows = page.locator("#fCode .hs");
+  await expect(rows).toHaveCount(50);
+  await page.locator("#fCode .hmore button").click();
+  await expect(rows).toHaveCount(52);
+  await expect(rows.last()).toHaveText("c1");
+  await expect(page.locator("#fCode .hmore")).toHaveCount(0);
+  await page.locator("#fCode .hrow").first().click();
+  await expect(page.locator("#fCode .hdiff > div")).toHaveText([/^@@ -1 \+1 @@/, "-line 51", "+line 52"]);
+});

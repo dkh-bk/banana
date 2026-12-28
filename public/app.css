@@ -2091,8 +2091,8 @@ details.sysnote { display: block; }
 #nSend.stop { background: var(--text); }
 
 /* Branch switch menu (header pill) */
-button.pill { font: inherit; font-size: 12px; color: inherit; cursor: pointer; flex-shrink: 0; }
-button.pill:hover, button.pill.on { background: var(--active); }
+#hBranch { font-family: inherit; cursor: pointer; }
+#hBranch:hover, #hBranch.on { background: var(--active); }
 .bmenu { padding: 0; overflow: hidden; }
 .bmenu input { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; outline: 0; }
 .blist { max-height: 260px; overflow: auto; padding: 4px; }
@@ -2104,5 +2104,8 @@ button.pill:hover, button.pill.on { background: var(--active); }
 .brow .ago { color: var(--muted); font-size: 12px; flex-shrink: 0; }
 .bnote { padding: 8px 12px; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line); }
 .bnote.err { background: var(--del); color: var(--text); white-space: pre-wrap; }
-.bnote code { display: block; margin-top: 4px; font-size: 12px; }
-@media (min-width: 761px) { .bmenu { width: min(330px, calc(100% - 24px)); } }
+@media (min-width: 761px) {
+  .bmenu { width: min(330px, calc(100% - 24px)); }
+  #hBranch:not([hidden]) { display: inline-block; max-width: 240px; line-height: 24px; } /* a block, so a long name ends in an ellipsis */
+  header > .cwd { flex-shrink: 1000; } /* the path gives way before the branch button */
+}

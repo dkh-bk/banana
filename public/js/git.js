@@ -47,7 +47,7 @@ async function toggleDiff(row, v) {
     const j = await getJson("/git/diff" + fqs({ path: v.file, sha: row.dataset.sha, at: row.dataset.path }));
     if (histStale(v) || row._tok !== tok || !box.isConnected) return;
     if (!j.patch) { box.innerHTML = '<div class="h">No text changes to show.</div>'; return; }
-    box.innerHTML = j.patch.split("\n").map((l) => `<div class="${l[0] === "+" ? "a" : l[0] === "-" ? "d" : l[0] === "@" ? "h" : ""}">${esc(l)}</div>`).join("")
+    box.innerHTML = j.patch.replace(/\n$/, "").split("\n").map((l) => `<div class="${l[0] === "+" ? "a" : l[0] === "-" ? "d" : l[0] === "@" ? "h" : ""}">${esc(l)}</div>`).join("")
       + (j.truncated ? '<div class="h">Diff cut at 200 KB.</div>' : "");
   } catch (err) {
     if (histStale(v) || row._tok !== tok || !box.isConnected) return;

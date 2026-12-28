@@ -237,7 +237,7 @@ async function syncFiles() {
   if (unsaved.length) parked.set(FP.cwd, unsaved.map((p) => [p, FP.cache.get(p)]));
   const back = parked.get(state.cwd) ?? [];
   parked.delete(state.cwd);
-  Object.assign(FP, { cwd: state.cwd, tabs: back.map(([p]) => p), active: back[0]?.[0] ?? null, list: null, sel: 0, cache: new Map(back), hist: new Set() });
+  Object.assign(FP, { cwd: state.cwd, tabs: back.map(([p]) => p), active: back[0]?.[0] ?? null, list: null, sel: 0, cache: new Map(back) });
   FP.kids.clear(); FP.open.clear(); FP.src.clear(); FP.hist.clear();
   $("fq").value = "";
   renderTabs();
