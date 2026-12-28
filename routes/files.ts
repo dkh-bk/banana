@@ -7,7 +7,7 @@ import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { HOME, json, readJson, safeDir, gitBranch, trusted, type Route } from "../lib/http.js";
 
 // Same trust as /dirs: any path inside $HOME (symlinks resolved). `rel` may be relative to the session folder or absolute.
-async function safePath(root: string, rel: unknown): Promise<string> {
+export async function safePath(root: string, rel: unknown): Promise<string> {
   if (typeof rel !== "string") throw new Error("Bad path.");
   const real = await realpath(resolve(root, rel));
   if (real !== HOME && !real.startsWith(HOME + sep)) throw new Error("Path must be inside your home directory.");

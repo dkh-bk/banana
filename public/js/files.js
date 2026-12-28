@@ -1,6 +1,6 @@
 // Files panel. Classic script: shares globals with the other public/js files; load order is in index.html.
 // ---------- Files panel: lazy tree, fuzzy filter, viewer with in-place editing — all for the session folder (state.cwd) ----------
-const FP = { cwd: null, kids: new Map(), open: new Set(), list: null, tabs: [], active: null, cache: new Map(), sel: 0, matches: [], src: new Set() };
+const FP = { cwd: null, kids: new Map(), open: new Set(), list: null, tabs: [], active: null, cache: new Map(), sel: 0, matches: [], src: new Set(), hist: new Set() };
 const parked = new Map(); // project folder → its tabs with unsaved text, while another project is shown
 const isMd = (p) => /^(md|markdown)$/.test(extOf(p));
 const fqs = (o) => "?" + new URLSearchParams({ cwd: FP.cwd, ...o });
@@ -173,15 +173,18 @@ function safeHtml(html, p) {
 function renderCode(p, d) {
   const text = d.draft ?? d.text;
   const mdOk = isMd(p) && typeof d.text === "string", preview = mdOk && !FP.src.has(p);
+  const hist = !d.error && FP.hist.has(p);
   $("fCrumb").innerHTML = `<span class="fpath" title="${esc(p)}">${tilde(p).split("/").map(esc).join('<span class="sep"> / </span>')}</span>`
     + (d.locked ? `<span title="Saving would change the whole file: ${d.locked}">Read only</span>` : "")
+    + (d.error ? "" : `<button type="button" class="fbtn${hist ? " on" : ""}" id="fHist" aria-pressed="${hist}">History</button>`)
     + '<button type="button" class="fbtn" id="fDiscard" hidden>Discard</button><button type="button" class="fbtn main" id="fSave" title="Ctrl+S" hidden>Save</button>'
-    + (mdOk ? `<span class="fmode" id="fMode" role="group" aria-label="View mode">`
+    + (mdOk && !hist ? `<span class="fmode" id="fMode" role="group" aria-label="View mode">`
       + `<button type="button" data-v="preview" class="${preview ? "on" : ""}" title="Preview" aria-label="Preview" aria-pressed="${preview}">${icon("eye", 15)}</button>`
       + `<button type="button" data-v="source" class="${preview ? "" : "on"}" title="Source" aria-label="Source" aria-pressed="${!preview}">${icon("code", 15)}</button></span>` : "");
   const kb = `${Math.ceil((d.size ?? 0) / 1024)} KB`;
   let html;
   if (d.error) html = `<div class="fempty"><b>Cannot open this file</b><span>${esc(d.error)}</span></div>`;
+  else if (hist) html = "";
   else if (d.image) html = `<div class="fimg"><img src="/files/raw${fqs({ path: p, v: Date.now() })}" alt="${esc(baseOf(p))}"></div>`;
   else if (d.tooBig) html = `<div class="fempty"><b>File is too big to show</b><span>${kb} (limit 1 MB)</span></div>`;
   else if (d.binary) html = `<div class="fempty"><b>Binary file</b><span>${kb}</span></div>`;
@@ -191,9 +194,10 @@ function renderCode(p, d) {
       + (d.locked ? "" : `<textarea class="mono" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Edit ${esc(baseOf(p))}"></textarea>`) + "</div></div>";
   }
   $("fCode").innerHTML = html;
+  syncSave(d);
+  if (hist) return renderHistory(p);
   const ta = $("fCode").querySelector("textarea");
   if (ta) { ta.value = text; ta.addEventListener("input", () => onEdit(p, d, ta.value)); }
-  syncSave(d);
   $("fCode").scrollTo(0, 0);
 }
 async function openFile(p) {
@@ -221,7 +225,7 @@ function closeTab(p, force) {
     return warnFile(p, d, "Close without saving your changes?", [["Keep editing", () => clearWarn(p, d)], ["Close without saving", () => closeTab(p, true)]]);
   }
   const i = FP.tabs.indexOf(p);
-  FP.tabs.splice(i, 1); FP.cache.delete(p);
+  FP.tabs.splice(i, 1); FP.cache.delete(p); FP.hist.delete(p);
   if (FP.active === p) { FP.active = FP.tabs[Math.min(i, FP.tabs.length - 1)] ?? null; if (FP.active) return openFile(FP.active); }
   renderTabs(); renderTree();
 }
@@ -233,8 +237,8 @@ async function syncFiles() {
   if (unsaved.length) parked.set(FP.cwd, unsaved.map((p) => [p, FP.cache.get(p)]));
   const back = parked.get(state.cwd) ?? [];
   parked.delete(state.cwd);
-  Object.assign(FP, { cwd: state.cwd, tabs: back.map(([p]) => p), active: back[0]?.[0] ?? null, list: null, sel: 0, cache: new Map(back) });
-  FP.kids.clear(); FP.open.clear(); FP.src.clear();
+  Object.assign(FP, { cwd: state.cwd, tabs: back.map(([p]) => p), active: back[0]?.[0] ?? null, list: null, sel: 0, cache: new Map(back), hist: new Set() });
+  FP.kids.clear(); FP.open.clear(); FP.src.clear(); FP.hist.clear();
   $("fq").value = "";
   renderTabs();
   if (FP.active) renderCode(FP.active, FP.cache.get(FP.active));
@@ -295,6 +299,11 @@ $("fTabs").addEventListener("click", (e) => {
 $("fCrumb").addEventListener("click", (e) => {
   if (e.target.id === "fSave") return void saveFile(FP.active, FP.cache.get(FP.active));
   if (e.target.id === "fDiscard") return void reloadFromDisk(FP.active);
+  if (e.target.id === "fHist") {
+    const p = FP.active, d = FP.cache.get(p); if (!d) return;
+    if (FP.hist.has(p)) FP.hist.delete(p); else FP.hist.add(p);
+    return renderCode(p, d);
+  }
   const b = e.target.closest("#fMode button"); if (!b || !FP.active) return;
   const p = FP.active, src = b.dataset.v === "source";
   if (src === FP.src.has(p)) return;

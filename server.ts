@@ -12,7 +12,7 @@ import { isLocal, verifyAccess } from "./lib/cfaccess.js";
 import { checkSession, ensureBootstrapCode, gate, getRefreshedCookie } from "./lib/auth.js";
 
 const HOST = "127.0.0.1"; // never expose: this server can run Bash on your machine
-const MODULES = ["auth", "static", "plugins", "agent", "review", "side-chat", "sessions", "files", "terminal", "account"]; // match order
+const MODULES = ["auth", "static", "plugins", "agent", "review", "side-chat", "sessions", "files", "git", "terminal", "account"]; // match order
 const COLD = new Set(["terminal"]); // stateful: never hot-reloaded
 
 ensureBootstrapCode();
