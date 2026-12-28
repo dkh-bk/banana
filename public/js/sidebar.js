@@ -366,7 +366,7 @@ function emptyView(settled) {
       `</div>`
     : "";
   const today = new Date().setHours(0, 0, 0, 0), todays = state.sessions.filter((s) => s.lastModified >= today);
-  const nProj = new Set(todays.map((s) => s.cwd)).size;
+  const nProj = new Set(todays.map((s) => (inScratch(s.cwd) ? state.scratchDir : s.cwd))).size;
   const pendingScratch = !!state.scratchDir && state.cwd === state.scratchDir;
   const statHtml = todays.length
     ? `<div class="empty-stat"${st()}>Today: <b>${todays.length}</b> ${todays.length === 1 ? "session" : "sessions"} · <b>${nProj}</b> ${nProj === 1 ? "project" : "projects"}</div>`
@@ -490,9 +490,9 @@ function applySessions(d) {
   const favSet = new Set(state.favorites);
   for (const f of state.favorites) if (f && !groups.has(f)) groups.set(f, []);
   // the current folder's group: the one showing the open session, else holding a session of state.cwd (a nested one may be
-  // shown in another folder, so it does not count), else state.cwd itself
+  // shown in another folder, so it does not count), else state.cwd itself (the scratch root for a scratch folder)
   const groupWith = (test) => [...groups].find(([key, list]) => list.some((s) => test(s, key)))?.[0];
-  const curGroup = groupWith((s) => s.id === state.sessionId) ?? groupWith((s, key) => s.cwd === state.cwd && groupKey(s) === key) ?? state.cwd;
+  const curGroup = groupWith((s) => s.id === state.sessionId) ?? groupWith((s, key) => s.cwd === state.cwd && groupKey(s) === key) ?? freshCwd();
   if (curGroup && !groups.has(curGroup)) groups.set(curGroup, []);
   const hasRun = (list) => (list.some((s) => live(s.id)) ? 1 : 0);
   const groupTs = (cwd, list) => families.get(list[0]?.id)?.[0].lastModified ?? (cwd === curGroup ? Infinity : 0);

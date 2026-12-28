@@ -135,6 +135,16 @@ test.describe("Scratch folders", () => {
     await expect(group.locator(`.s[data-id="${sid1}"]`)).toBeVisible();
   });
 
+  test("a scratch folder with no listed session yet stays in the one Scratch group", async ({ page, request }) => {
+    await page.goto("/");
+    await waitForAcpBackends(page);
+    const { cwd } = await (await request.post("/scratch", { data: {} })).json();
+    await page.evaluate(async (d) => { await (window as any).newSession(d); await (window as any).loadSessions(); }, cwd);
+    expect(await page.evaluate<string>("state.cwd")).toBe(cwd);
+    await expect(page.locator("#projects .proj summary .pname").filter({ hasText: /^Scratch$/ })).toHaveCount(1);
+    await expect(page.locator(`#projects .proj[data-cwd="${cwd}"]`)).toHaveCount(0);
+  });
+
   test("a failed POST /scratch shows the error, sends no prompt and clears busy state", async ({ page }) => {
     await page.goto("/");
     await waitForAcpBackends(page);
