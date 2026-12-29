@@ -133,6 +133,9 @@ test.describe("sidebar", () => {
   const proj = (page: Page, cwd: string) => page.locator(`.proj[data-cwd="${cwd}"]`);
   const ids = (page: Page, cwd: string) => proj(page, cwd).locator(".s").evaluateAll((els) => els.map((e) => Number((e as HTMLElement).dataset.id!.slice(-1))));
 
+  // Queried inside the page: a locator finds the folders first and acts later, and a redraw in between replaces them.
+  const unfold = (page: Page) => page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>(".proj").forEach((e) => (e.open = true)));
+
   async function open(page: Page, sessions = fake()) {
     const posts: { url: string; body: any }[] = [];
     await page.route("**/sessions", async (r) => {
@@ -142,7 +145,7 @@ test.describe("sidebar", () => {
     await page.route(/\/sessions\/[^/]+\/[a-z]+$/, (r) => { posts.push({ url: new URL(r.request().url()).pathname, body: r.request().postDataJSON() }); return r.fulfill({ json: { ok: true } }); });
     await page.goto("/");
     await expect(row(page, 1)).toBeAttached();
-    await page.locator(".proj").evaluateAll((els) => els.forEach((e) => ((e as HTMLDetailsElement).open = true)));
+    await unfold(page);
     return posts;
   }
   const menu = async (page: Page, n: number) => { await row(page, n).hover(); await row(page, n).locator(".more").click(); };
@@ -200,11 +203,11 @@ test.describe("sidebar", () => {
     await expect(row(page, 2)).toBeHidden();
     await expect(row(page, 1).locator(".nest")).toHaveAttribute("aria-expanded", "false");
     await expect(row(page, 1).locator(".nest .dot")).toBeHidden();
-    await row(page, 2).evaluate((el) => el.classList.add("unread"));
+    await page.evaluate((id) => { (window as any).eval(`unread.add(${JSON.stringify(id)}); redrawSessions();`); }, uid(2));
     await expect(row(page, 1).locator(".nest .dot")).toBeVisible();
     await page.reload();
     await expect(row(page, 1)).toBeAttached();
-    await proj(page, A).evaluate((e) => ((e as HTMLDetailsElement).open = true));
+    await unfold(page);
     await expect(row(page, 2)).toBeHidden();
     await row(page, 1).locator(".nest").click();
     await expect(row(page, 2)).toBeVisible();
@@ -240,7 +243,8 @@ test.describe("sidebar", () => {
     await expect.poll(() => posts).toEqual([{ url: `/sessions/${uid(2)}/nest`, body: { parent: null } }]);
     await page.locator('.env-btn[data-env="agy"]').click();
     const agy = page.locator('#projects .s[data-id="agy:abcdef123"]');
-    await proj(page, B).evaluate((e) => ((e as HTMLDetailsElement).open = true));
+    await expect(agy).toBeAttached();
+    await unfold(page);
     await agy.hover();
     await agy.locator(".more").click();
     await expect(page.locator('.menu .mi[data-k="delete"]')).toBeVisible();
