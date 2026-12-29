@@ -1162,6 +1162,8 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 .menu .mail { color: var(--muted); font-size: var(--fs-sm); padding: 6px 10px 4px; overflow: hidden; text-overflow: ellipsis; }
 .menu .mi.off { opacity: .45; cursor: default; }
 .set { padding: 4px 16px 12px; display: grid; gap: 10px; max-height: min(75dvh, 560px); overflow-y: auto; }
+/* columns may shrink: one long name must not push the whole dialog wider than a phone */
+.set, .sec-ui, .sec-plugins, .sec-auth, .auth-group, .auth-items, .auth-item-info { grid-template-columns: minmax(0, 1fr); }
 /* Settings: Appearance (Theme & Accent) */
 .sec-ui { display: grid; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .seg { display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 3px; gap: 3px; }
@@ -1213,7 +1215,10 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 /* voice dictation */
 .chip.mic.rec { color: #fff; background: #d33; border-color: #d33; animation: micpulse 1.2s ease-in-out infinite; }
 @keyframes micpulse { 50% { box-shadow: 0 0 0 5px rgba(221, 51, 51, .25); } }
-.set select.chip { flex: none; align-self: center; }
+.set select.chip { flex: none; align-self: center; max-width: 45%; }
+.set label > span { min-width: 0; }
+.auth-item .btn { flex: none; }
+#setDlg .dlg-head:focus { outline: none; }
 
 /* ---------- Login page ---------- */
 .login-body { display: flex; align-items: center; justify-content: center; min-height: 100dvh; background: var(--bg); padding: 16px; }
@@ -1246,9 +1251,9 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 .auth-status-badge.okay { color: var(--ok); }
 .auth-items { display: grid; gap: 6px; }
 .auth-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; font-size: var(--fs-sm); }
-.auth-item-info { display: grid; gap: 1px; min-width: 0; }
+.auth-item-info { display: grid; gap: 1px; flex: 1; min-width: 0; }
 .auth-item-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.auth-item-sub { font-size: var(--fs-sm); color: var(--muted); }
+.auth-item-sub { font-size: var(--fs-sm); color: var(--muted); overflow-wrap: anywhere; }
 .auth-empty { font-size: var(--fs-sm); color: var(--muted); font-style: italic; }
 .auth-note { font-size: var(--fs-sm); color: var(--bad); }
 .auth-note[hidden] { display: none; }

@@ -88,3 +88,28 @@ test("the floating monkey stays off the composer when a side panel narrows the c
   const [monkey, box] = [(await page.locator(".qc-dock").boundingBox())!, (await page.locator("#box").boundingBox())!];
   expect(monkey.y + monkey.height).toBeLessThanOrEqual(box.y);
 });
+
+test("Settings fits a phone, with long passkey names and devices in the Security section", async ({ page }) => {
+  const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
+  await page.route("**/auth/status", (r) => r.fulfill(json({ local: false, authed: true, hasPasskey: true, hasTotp: false, rpReady: true })));
+  await page.route("**/auth/passkeys", (r) => r.fulfill(json([{ id: "a", name: "Chrome on a phone with a really long device name 2026", createdAt: 1766900000000 }])));
+  await page.route("**/auth/sessions", (r) => r.fulfill(json([
+    { id: "b", ua: "Mozilla/5.0 (iPhone) Safari", ip: "2001:0db8:85a3:0000:0000:8a2e:0370:7334", lastSeen: Date.now(), current: true },
+    { id: "c", ua: "Mozilla/5.0 (Linux; Android 16) Chrome", ip: "2001:0db8:85a3:0000:0000:8a2e:0370:7335", lastSeen: Date.now() },
+  ])));
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await boot(page);
+    // Safari before field-sizing makes a select as wide as its longest option.
+    await page.addStyleTag({ content: "select { field-sizing: fixed !important; }" });
+    await page.evaluate(() => (window as any).openSettings());
+    await expect(page.locator("#authSessionsList .auth-item")).toHaveCount(2);
+    await expect(page.locator("#authPasskeysList .auth-item")).toHaveCount(1);
+    const outside = await page.locator("#setDlg .set").evaluate((set) => {
+      const right = set.getBoundingClientRect().right - parseFloat(getComputedStyle(set).paddingRight) + 1;
+      return [...set.querySelectorAll<HTMLElement>("*")].filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > right).map((e) => e.id || e.className || e.tagName);
+    });
+    expect(outside, `${width}px`).toEqual([]);
+    await expect(page.locator('#setDlg .dlg-head')).toBeFocused(); // no focus ring on a theme card
+  }
+});
