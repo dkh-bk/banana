@@ -257,6 +257,24 @@ test.describe("review cards (Task 4)", () => {
     await expect(card.locator(".acts")).toBeVisible();
   });
 
+  test("the header arrow shows Open chat on hover and opens that reviewer's chat", async ({ page, request }) => {
+    const host = await createAgyHost(request);
+    await openHost(page, host);
+    expect((await request.post("/review", { data: { host, reviewer: "agy", text: "open chat ask", cwd: WORK } })).status()).toBe(202);
+    const card = page.locator(".rv");
+    await expect(card.locator(".acts")).toBeVisible({ timeout: 15_000 });
+    const open = card.locator(".rv-open");
+    await expect(open.locator(".lb")).toBeHidden();
+    await open.hover();
+    await expect(open.locator(".lb")).toHaveText("Open chat");
+    await expect(open.locator(".lb")).toBeVisible();
+    await open.click();
+    await expect(page.locator("#notes")).toBeVisible();
+    await expect(page.locator("#nHead")).toContainText("agy");
+    await expect(page.locator("#nBody")).toContainText("open chat ask");
+    await expect(card.locator(".rv-text")).toBeVisible();
+  });
+
   test("stop", async ({ page, request }) => {
     const host = await createAgyHost(request);
     await openHost(page, host);

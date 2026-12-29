@@ -385,7 +385,7 @@ function rvHtml(c) {
   return sys + ask
     + `<div class="rh">${mrAvatar(env, 24, running)}<b>${label}</b>${c.full
       ? `<span class="ro full" title="Could edit files and run commands without asking">full access</span>`
-      : `<span class="ro" title="Read-only, except .md/.html notes in .agent-tmp/reviewer/${esc(env)}/">reviewer · notes only</span>`}${meta ? `<span class="t">${esc(meta)}</span>` : ""}${running ? "" : `<span class="g"></span>`}${statusBit}${fold}</div>`
+      : `<span class="ro" title="Read-only, except .md/.html notes in .agent-tmp/reviewer/${esc(env)}/">reviewer · notes only</span>`}${meta ? `<span class="t">${esc(meta)}</span>` : ""}<button type="button" class="rv-open" data-rv-open="${esc(c.id)}" aria-label="Open chat with ${label}">${icon("chevron-right", 14)}<span class="lb">Open chat</span></button>${running ? "" : `<span class="g"></span>`}${statusBit}${fold}</div>`
     + `<div class="say">${toolsBlock}${text}${one}${err}${acts}</div>`;
 }
 
@@ -537,6 +537,12 @@ log.addEventListener("click", async (e) => {
   if (stop) {
     const c = reviewCards.get(stop.dataset.rvStop);
     if (c) stopReviewCard(c);
+    return;
+  }
+  const open = e.target.closest("[data-rv-open]");
+  if (open) {
+    const c = reviewCards.get(open.dataset.rvOpen);
+    if (c) openNotes(c.reviewer || "agy");
     return;
   }
   const head = !e.target.closest("button") && e.target.closest(".rv .rh");
