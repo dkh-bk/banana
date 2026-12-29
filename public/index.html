@@ -18,8 +18,10 @@
 try {
   var t = localStorage.getItem("theme");
   if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  var l = localStorage.getItem("look");
+  if (l) document.documentElement.dataset.look = l;
   var a = localStorage.getItem("accent");
-  if (a && ["blue", "violet", "green", "pink"].indexOf(a) !== -1) document.documentElement.dataset.accent = a;
+  if (a && ["orange", "blue", "violet", "green", "pink"].indexOf(a) !== -1) document.documentElement.dataset.accent = a;
 } catch (_) {}
 </script>
 <link rel="stylesheet" href="/app.css">
@@ -326,13 +328,19 @@ try {
   <div class="set">
     <div class="sec-ui">
       <div class="sec-head">Appearance</div>
-      <div class="seg" role="radiogroup" aria-label="Theme" id="themeSeg">
+      <div class="looks" role="radiogroup" aria-label="Theme" id="lookCards">
+        <button type="button" class="look" data-look="warm" role="radio" aria-checked="false"><span class="pv" aria-hidden="true"><span><u></u><u></u><em></em></span></span><span><b>Warm</b><small>Cream, soft letters</small></span></button>
+        <button type="button" class="look" data-look="clean" role="radio" aria-checked="false"><span class="pv" aria-hidden="true"><span><u></u><u></u><em></em></span></span><span><b>Clean</b><small>White, crisp letters</small></span></button>
+        <button type="button" class="look" data-look="compact" role="radio" aria-checked="false"><span class="pv" aria-hidden="true"><span><u></u><u></u><em></em></span></span><span><b>Compact</b><small>Smaller, fits more</small></span></button>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="Light or dark" id="themeSeg">
         <button type="button" class="seg-btn" data-val="light" role="radio" aria-checked="false" aria-label="Light">Light</button>
         <button type="button" class="seg-btn" data-val="dark" role="radio" aria-checked="false" aria-label="Dark">Dark</button>
         <button type="button" class="seg-btn" data-val="system" role="radio" aria-checked="false" aria-label="System">System</button>
       </div>
       <div class="swatches" role="radiogroup" aria-label="Accent color" id="accentSwatches">
-        <button type="button" class="swatch" data-accent="orange" role="radio" aria-checked="false" aria-label="Cam" title="Cam"></button>
+        <button type="button" class="swatch" data-accent="theme" role="radio" aria-checked="false" aria-label="Theme color" title="Theme color"></button>
+        <button type="button" class="swatch" data-accent="orange" role="radio" aria-checked="false" aria-label="Orange" title="Orange"></button>
         <button type="button" class="swatch" data-accent="blue" role="radio" aria-checked="false" aria-label="Blue" title="Blue"></button>
         <button type="button" class="swatch" data-accent="violet" role="radio" aria-checked="false" aria-label="Violet" title="Violet"></button>
         <button type="button" class="swatch" data-accent="green" role="radio" aria-checked="false" aria-label="Green" title="Green"></button>

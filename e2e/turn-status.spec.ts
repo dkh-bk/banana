@@ -16,7 +16,6 @@ test("composer placeholder is short and smaller than the prompt text", async ({ 
     text: getComputedStyle(el).fontSize,
     placeholder: getComputedStyle(el, "::placeholder").fontSize,
   }));
-  expect(sizes.placeholder).toBe("13px");
   expect(parseFloat(sizes.placeholder)).toBeLessThan(parseFloat(sizes.text));
 });
 

@@ -84,4 +84,4 @@ Wrap plugin code in an IIFE `(() => { ... })()` so globals do not leak and live 
 
 - Never monkey-patch core functions or rely on undocumented internals.
 - Stop all timers, `requestAnimationFrame` loops, and animations when your view is closed, when `document.hidden` is true, or in `unmount()`.
-- Use the app's CSS variables (`--bg`, `--panel`, `--card`, `--line`, `--text`, `--muted`, `--accent`) so both light and dark themes work.
+- Use the app's CSS variables (`--bg`, `--panel`, `--card`, `--line`, `--text`, `--muted`, `--accent`) so every theme works, light and dark. For type and controls use `--fs-xs` to `--fs-title` and `--ctl`; themes change them too.

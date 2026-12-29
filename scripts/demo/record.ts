@@ -197,7 +197,7 @@ try {
       await sleep(900);
       await click(app.locator('#accentSwatches [data-accent="violet"]'));
       await sleep(700);
-      await app.locator('#accentSwatches [data-accent="orange"]').evaluate((el) => (el as HTMLElement).click());
+      await app.locator('#accentSwatches [data-accent="theme"]').evaluate((el) => (el as HTMLElement).click());
       await click(app.locator('#themeSeg [data-val="dark"]'));
       await sleep(400);
       await caption("Turn on the plugins you like");

@@ -1,0 +1,90 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// Three themes (Settings > Appearance) share one layout; only tokens change. No agent calls here.
+async function boot(page: Page) {
+  await page.goto("/");
+  await page.waitForFunction("typeof setLook === 'function' && typeof syncing === 'boolean' && !syncing && !!document.getElementById('modelBtn').dataset.short");
+}
+const token = (page: Page, name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
+
+test("Warm is the default; a picked theme changes font, colours and browser bar, and survives a reload", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await boot(page);
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain("Be Vietnam Pro");
+  await page.locator("#gearBtn").click();
+  await expect(page.locator('#lookCards [data-look="warm"]')).toHaveAttribute("aria-checked", "true");
+  await page.locator('#lookCards [data-look="compact"]').click();
+  await expect(page.locator('#lookCards [data-look="compact"]')).toHaveAttribute("aria-checked", "true");
+  await page.reload();
+  await page.waitForFunction("typeof setLook === 'function'");
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain("Geist");
+  expect(await token(page, "--bg")).toBe("rgb(251, 252, 253)");
+  await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute("content", "rgb(251, 252, 253)");
+  await page.evaluate(() => (window as any).setTheme("dark"));
+  expect(await token(page, "--bg")).toBe("rgb(27, 30, 36)");
+});
+
+test("an accent picked by hand wins over the theme's own accent", async ({ page }) => {
+  await boot(page);
+  const send = () => page.locator("#send").evaluate((el) => getComputedStyle(el).backgroundColor);
+  await page.evaluate(() => { (window as any).setTheme("light"); (window as any).setLook("compact"); });
+  await expect.poll(send).toBe("rgb(37, 99, 235)");
+  await page.evaluate(() => (window as any).setAccent("orange"));
+  await expect.poll(send).toBe("rgb(185, 84, 51)");
+  await page.evaluate(() => (window as any).setAccent("theme"));
+  await expect.poll(send).toBe("rgb(37, 99, 235)");
+});
+
+for (const look of ["warm", "clean", "compact"]) {
+  test(`${look}: composer controls never overlap, and phone targets are at least 44px`, async ({ page }) => {
+    await page.addInitScript((l) => localStorage.setItem("look", l), look);
+    await boot(page);
+    for (const width of [320, 360, 390, 430, 768, 1024, 1366, 1920, 2560]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const label of ["Auto", "Bypass permissions"]) {
+        const problems = await page.evaluate(([label, phone]) => {
+          const mode = document.getElementById("mode") as HTMLSelectElement;
+          mode.selectedIndex = [...mode.options].findIndex((o) => o.text === label);
+          const out: string[] = [];
+          if (document.documentElement.scrollWidth > innerWidth) out.push("page scrolls sideways");
+          for (const sel of [".bar", "main > header"]) {
+            const els = [...document.querySelectorAll<HTMLElement>(`${sel} button, ${sel} select`)].filter((e) => e.checkVisibility() && e.offsetWidth);
+            const box = els.map((e) => ({ id: e.id || e.title, r: e.getBoundingClientRect() }));
+            box.forEach((a, i) => {
+              if (phone && a.id !== "hBranch" && (a.r.width < 43.5 || a.r.height < 43.5)) out.push(`${a.id} is ${a.r.width}x${a.r.height}`);
+              for (const b of box.slice(0, i))
+                if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 1) out.push(`${a.id} overlaps ${b.id}`);
+            });
+          }
+          return out;
+        }, [label, width <= 760] as const);
+        expect(problems, `${width}px, ${label}`).toEqual([]);
+      }
+    }
+  });
+}
+
+test("the mode arrow has room next to its label on every width", async ({ page }) => {
+  await boot(page);
+  for (const width of [390, 900, 1366]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.locator("#mode").evaluate((el) => parseFloat(getComputedStyle(el).paddingRight))).toBeGreaterThanOrEqual(22);
+  }
+});
+
+test("on a big screen the header buttons end at the chat column's edge", async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await boot(page);
+  const [btn, box] = [(await page.locator("#scBtn").boundingBox())!, (await page.locator("#box").boundingBox())!];
+  expect(Math.abs(btn.x + btn.width - (box.x + box.width))).toBeLessThanOrEqual(2);
+  expect((await page.locator("aside").boundingBox())!.width).toBe(340);
+});
+
+test("the floating monkey stays off the composer when a side panel narrows the chat", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page);
+  await page.locator("#filesBtn").click();
+  await expect(page.locator("#files")).toBeVisible();
+  const [monkey, box] = [(await page.locator(".qc-dock").boundingBox())!, (await page.locator("#box").boundingBox())!];
+  expect(monkey.y + monkey.height).toBeLessThanOrEqual(box.y);
+});

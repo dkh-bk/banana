@@ -57,7 +57,7 @@ function getStoredTheme() {
 }
 
 function getStoredAccent() {
-  try { return localStorage.getItem("accent") || "orange"; } catch { return "orange"; }
+  try { return localStorage.getItem("accent") || "theme"; } catch { return "theme"; }
 }
 
 function updateThemeControls() {
@@ -92,7 +92,7 @@ function setTheme(val) {
 }
 
 function setAccent(val) {
-  if (val && val !== "orange") {
+  if (val && val !== "theme") {
     document.documentElement.dataset.accent = val;
     try { localStorage.setItem("accent", val); } catch {}
   } else {
@@ -103,6 +103,23 @@ function setAccent(val) {
   window.dispatchEvent(new Event("themechange"));
 }
 
+const lookOf = () => document.documentElement.dataset.look || "warm";
+function updateLookControls() {
+  document.querySelectorAll("#lookCards .look").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.look === lookOf())));
+}
+function setLook(val) {
+  if (val === "warm") delete document.documentElement.dataset.look;
+  else document.documentElement.dataset.look = val;
+  try { val === "warm" ? localStorage.removeItem("look") : localStorage.setItem("look", val); } catch {}
+  updateLookControls();
+  updateThemeColor();
+  window.dispatchEvent(new Event("themechange"));
+}
+$("lookCards")?.addEventListener("click", (e) => {
+  const b = e.target.closest(".look");
+  if (b) setLook(b.dataset.look);
+});
+
 $("themeSeg")?.addEventListener("click", (e) => {
   const b = e.target.closest(".seg-btn");
   if (b?.dataset.val) setTheme(b.dataset.val);
@@ -112,6 +129,7 @@ $("accentSwatches")?.addEventListener("click", (e) => {
   if (b?.dataset.accent) setAccent(b.dataset.accent);
 });
 
+updateLookControls();
 updateThemeControls();
 updateAccentControls();
 updateThemeColor();
