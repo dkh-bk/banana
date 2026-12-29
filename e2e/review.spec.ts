@@ -353,6 +353,33 @@ test.describe("review agy (Task 2)", () => {
     expect(after.status()).toBe(202);
   });
 
+  test("a review-only agy may read outside the folder; a refused step is an error, not done", async ({ request, baseURL }) => {
+    const host = await createHost(request, WORK);
+    const sse = await openSse(baseURL!);
+    const ask = async (text: string) => {
+      const res = await request.post("/review", { data: { host, reviewer: "agy", text, cwd: WORK, conversation: false, diff: false } });
+      expect(res.status()).toBe(202);
+      const { id } = await res.json();
+      const stored = async () => (await (await request.get(`/reviews?host=${host}`)).json()).reviews.find((r: any) => r.id === id);
+      await expect.poll(async () => (await stored())?.status, { timeout: 15_000 }).not.toBe("running");
+      return { id, r: await stored() };
+    };
+    try {
+      expect((await ask("asks read")).r).toMatchObject({ status: "done", text: "It says PAPAYA." });
+
+      const refused = 'Stopped without an answer: review only does not allow "npm test". Ask again with Full access to allow it.';
+      const run = await ask("asks execute");
+      expect(run.r).toMatchObject({ status: "error", error: refused });
+      // the open page folds the same outcome from the stream
+      const live = await sse.waitFor((e) => e.review === run.id && (e.type === "error" || e.type === "result"), 5_000);
+      expect(live).toMatchObject({ type: "error", message: refused });
+
+      expect((await ask("preface asks execute")).r).toMatchObject({ status: "error", error: refused, text: "Let me look." });
+    } finally {
+      await sse.close();
+    }
+  });
+
   test("agy reviewer unavailable", async ({ request }) => {
     const host = await createHost(request, WORK);
     const flag = join(tmpdir(), "fake-acp-exit-agy.flag");

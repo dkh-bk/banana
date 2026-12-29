@@ -28,7 +28,7 @@ export type Review = {
   full?: true; // asked with full access: may edit the project and run commands
 };
 
-export const reviewRuns = new Map<string, { host: string; id: string; reviewer: ReviewerEnv; cwd: string; full?: boolean }>(); // reviewer sid -> review
+export const reviewRuns = new Map<string, { host: string; id: string; reviewer: ReviewerEnv; cwd: string; full?: boolean; refused?: { step: string; at: number } }>(); // reviewer sid -> review; refused: the last step not allowed, and how much of the answer was there
 
 // Without full access, the one place a reviewer may write: its own notes folder, only .md and .html (revised plans, mockups).
 export const reviewerDir = (reviewer: ReviewerEnv) => join(".agent-tmp", "reviewer", reviewer);
@@ -140,6 +140,11 @@ function toolArg(input: unknown): string {
   return "";
 }
 
+export function reviewRefused(sid: string, step: string): void {
+  const run = reviewRuns.get(sid);
+  if (run) run.refused = { step, at: byId.get(run.id)?.text.length ?? 0 };
+}
+
 // Adds { review: id, host } to the event and folds it into the stored Review.
 export function tagReview(sid: string, e: { type?: string; [k: string]: unknown }): object {
   const run = reviewRuns.get(sid);
@@ -148,6 +153,11 @@ export function tagReview(sid: string, e: { type?: string; [k: string]: unknown 
   const tag = { review: run.id, host: run.host };
   const r = byId.get(run.id);
   if (!r || r.status !== "running") return { ...e, ...tag };
+  // agy ends its turn as a success when a step is refused: nothing said since then means there is no answer
+  if (e.type === "result" && e.subtype === "success" && !e.interrupted && !r.text.slice(run.refused?.at ?? 0).trim()) {
+    const why = run.refused ? `: review only does not allow "${run.refused.step}". Ask again with Full access to allow it.` : ". Ask again.";
+    e = { type: "error", message: `Stopped without an answer${why}` };
+  }
   let dirty = false;
   if (e.type === "text" && typeof e.text === "string") {
     r.text += e.text;

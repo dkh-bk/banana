@@ -9,7 +9,7 @@ import { delimiter, dirname, join, resolve, sep } from "node:path";
 import { pending, send } from "./agent.js";
 import { HOME } from "./http.js";
 import * as push from "./push.js";
-import { isReviewSid, reviewFull, reviewWritable, tagReview } from "./review.js";
+import { isReviewSid, reviewFull, reviewRefused, reviewWritable, tagReview } from "./review.js";
 
 export type ProviderId = "agy";
 export type Image = { mediaType: string; data: string };
@@ -522,10 +522,11 @@ export class AcpProcess {
       return undefined;
     };
     if (isReviewSid(sid)) {
-      // without full access a reviewer may only edit its own notes folder; agy names the file in locations or rawInput
+      // without full access a reviewer may read anything but only edit its own notes folder; agy names the file in locations or rawInput
       const paths = [...(Array.isArray(toolCall.locations) ? toolCall.locations.map((l: any) => l?.path) : []),
         toolCall.rawInput?.path, toolCall.rawInput?.file_path, toolCall.rawInput?.TargetFile].filter((x) => typeof x === "string" && x);
-      const ok = reviewFull(sid) || toolCall.kind === "edit" && paths.length > 0 && paths.every((x) => reviewWritable(sid, x));
+      const ok = reviewFull(sid) || toolCall.kind === "read" || toolCall.kind === "search" || toolCall.kind === "edit" && paths.length > 0 && paths.every((x) => reviewWritable(sid, x));
+      if (!ok) reviewRefused(sid, String(toolCall.title || toolCall.kind || "a step").slice(0, 120));
       const optionId = pick(ok ? ["allow_once", "allow_always"] : ["reject_once", "reject_always"]);
       return Promise.resolve(optionId ? { outcome: { outcome: "selected", optionId } } : { outcome: { outcome: "cancelled" } });
     }

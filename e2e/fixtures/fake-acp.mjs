@@ -164,6 +164,19 @@ async function handlePrompt(id, params) {
     return respond(id, { stopReason: "end_turn", usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } });
   }
 
+  // "asks read|execute": like the real agy, a refused permission ends the turn normally, with no answer.
+  const asks = text.match(/asks (read|execute)/)?.[1];
+  if (asks) {
+    if (text.includes("preface")) emitUpdate(session, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Let me look." } });
+    const res = await sendRequest("session/request_permission", {
+      sessionId: session.sessionId,
+      toolCall: { toolCallId: `tc-${toolSeq++}`, title: asks === "read" ? "File ../other/note.txt" : "npm test", kind: asks, rawInput: {} },
+      options: [{ optionId: "allow", kind: "allow_once", name: "Allow" }, { optionId: "deny", kind: "reject_once", name: "Deny" }],
+    }).catch(() => null);
+    if (res?.outcome?.optionId === "allow") emitUpdate(session, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "It says PAPAYA." } });
+    return respond(id, { stopReason: "end_turn", usage: { inputTokens: 1, outputTokens: 0, totalTokens: 1 } });
+  }
+
   if (text.includes("permission")) {
     const toolCallId = `tc-${toolSeq++}`;
     let res;
