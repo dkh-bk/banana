@@ -3,6 +3,8 @@
 const FP = { cwd: null, kids: new Map(), open: new Set(), list: null, tabs: [], active: null, cache: new Map(), sel: 0, matches: [], src: new Set(), hist: new Set() };
 const parked = new Map(); // project folder → its tabs with unsaved text, while another project is shown
 const isMd = (p) => /^(md|markdown)$/.test(extOf(p));
+// A whole page, not a template fragment (Knockout, Vue…), which stays source. Too big to show as text is still fine to preview.
+const isPage = (p, d) => /^html?$/.test(extOf(p)) && (d.tooBig || /<!doctype html|<html[\s>]/i.test(d.text ?? ""));
 const fqs = (o) => "?" + new URLSearchParams({ cwd: FP.cwd, ...o });
 const SVG = (d) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const FILE_ICONS = { code: SVG('<path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/>'), img: SVG('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>'),
@@ -125,7 +127,7 @@ async function saveFile(p, d, rev = d.rev) {
     if (d.draft === sent) d.draft = undefined; // else the user typed on while it was saving
     if (FP.cache.get(p) !== d) return;
     renderTabs();
-    if (FP.active === p) { syncSave(d); renderWarn(d); }
+    if (FP.active === p) { if (webFrame()) renderCode(p, d); else syncSave(d); renderWarn(d); }
     await reloadTree();
   } catch (err) {
     warnFile(p, d, `Not saved: ${err.message}`, [["Try again", () => saveFile(p, d)]]);
@@ -172,13 +174,14 @@ function safeHtml(html, p) {
 }
 function renderCode(p, d) {
   const text = d.draft ?? d.text;
-  const mdOk = isMd(p) && typeof d.text === "string", preview = mdOk && !FP.src.has(p);
+  const web = isPage(p, d), canPreview = web || (isMd(p) && typeof d.text === "string"), preview = canPreview && !FP.src.has(p);
   const hist = !d.error && FP.hist.has(p);
   $("fCrumb").innerHTML = `<span class="fpath" title="${esc(p)}">${tilde(p).split("/").map(esc).join('<span class="sep"> / </span>')}</span>`
     + (d.locked ? `<span title="Saving would change the whole file: ${d.locked}">Read only</span>` : "")
     + (d.error ? "" : `<button type="button" class="fbtn${hist ? " on" : ""}" id="fHist" aria-pressed="${hist}">History</button>`)
     + '<button type="button" class="fbtn" id="fDiscard" hidden>Discard</button><button type="button" class="fbtn main" id="fSave" title="Ctrl+S" hidden>Save</button>'
-    + (mdOk && !hist ? `<span class="fmode" id="fMode" role="group" aria-label="View mode">`
+    + (web && preview && !hist ? (dirty(d) ? "<span>Saved version</span>" : "") + `<a class="fbtn" href="${esc("/files/html" + fqs({ path: p }))}" target="_blank" rel="noopener" title="Open in a new tab">Open</a>` : "")
+    + (canPreview && !hist ? `<span class="fmode" id="fMode" role="group" aria-label="View mode">`
       + `<button type="button" data-v="preview" class="${preview ? "on" : ""}" title="Preview" aria-label="Preview" aria-pressed="${preview}">${icon("eye", 15)}</button>`
       + `<button type="button" data-v="source" class="${preview ? "" : "on"}" title="Source" aria-label="Source" aria-pressed="${!preview}">${icon("code", 15)}</button></span>` : "");
   const kb = `${Math.ceil((d.size ?? 0) / 1024)} KB`;
@@ -186,6 +189,7 @@ function renderCode(p, d) {
   if (d.error) html = `<div class="fempty"><b>Cannot open this file</b><span>${esc(d.error)}</span></div>`;
   else if (hist) html = "";
   else if (d.image) html = `<div class="fimg"><img src="/files/raw${fqs({ path: p, v: Date.now() })}" alt="${esc(baseOf(p))}"></div>`;
+  else if (web && preview) html = `<iframe class="fweb" sandbox="allow-scripts allow-forms allow-modals allow-popups" src="${esc("/files/html" + fqs({ path: p }))}" title="Preview of ${esc(baseOf(p))}"></iframe>`;
   else if (d.tooBig) html = `<div class="fempty"><b>File is too big to show</b><span>${kb} (limit 1 MB)</span></div>`;
   else if (d.binary) html = `<div class="fempty"><b>Binary file</b><span>${kb}</span></div>`;
   else if (preview) html = `<div class="fmd text">${md(text, false, (h) => safeHtml(h, p))}</div>`;
@@ -200,6 +204,7 @@ function renderCode(p, d) {
   if (ta) { ta.value = text; ta.addEventListener("input", () => onEdit(p, d, ta.value)); }
   $("fCode").scrollTo(0, 0);
 }
+const webFrame = () => $("fCode").querySelector(".fweb");
 async function openFile(p) {
   showFiles(true);
   if (FP.cwd && p.startsWith(FP.cwd + "/")) p = p.slice(FP.cwd.length + 1);
@@ -276,6 +281,8 @@ function showFiles(on) {
   localStorage.setItem("files", on ? "1" : "");
   syncSide();
   syncFiles();
+  if (!on && webFrame()) webFrame().src = "about:blank"; // a hidden page must not keep running
+  if (was && on && same && webFrame()) renderCode(FP.active, FP.cache.get(FP.active));
   if (was && on && same) refreshFiles(); // hidden panels skip refreshes: catch up after a branch switch
 }
 $("filesBtn").addEventListener("click", () => showFiles($("files").hidden));

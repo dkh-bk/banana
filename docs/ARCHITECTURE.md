@@ -28,7 +28,7 @@ server.ts ── auth gate (passkey / TOTP session, optional Access JWT)
 | `agent.ts` | Live events (SSE), prompts, permission answers, interrupt, plan usage, context fill |
 | `side-chat.ts` | Side chats forked from a main session |
 | `review.ts` | Reviewers: another agent reads a session and answers, read-only except its own notes, or works with full access when the ask says so |
-| `files.ts` | Folder picker and the Files panel (tree, fuzzy file list, viewer, saving edits) |
+| `files.ts` | Folder picker and the Files panel (tree, fuzzy file list, viewer, sandboxed HTML preview, saving edits) |
 | `git.ts` | File history (log, diff) and switching the local branch from the header |
 | `terminal.ts` | Web terminal: `node-pty` shells over a WebSocket |
 | `account.ts` | Account card and Web Push subscriptions |

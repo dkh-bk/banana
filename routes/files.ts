@@ -94,6 +94,47 @@ async function readForView(path: string) {
   return { text: buf.toString("utf8"), size: s.size, rev: revOf(buf), utf8: isUtf8(buf) };
 }
 
+// HTML preview: the page is served in a sandbox (own opaque origin, no cookies), so it cannot load files next to it itself.
+// Its local assets are inlined as data: URIs instead, only by known type and only from the project the page belongs to.
+const ASSET_EXT: Record<string, string> = { ...IMAGE_EXT, ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript",
+  ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf" };
+const MAX_HTML = 20 << 20; // the page with everything inlined
+
+async function htmlPreview(path: string): Promise<string> {
+  const top = (await sh("git", ["rev-parse", "--show-toplevel"], dirname(path))).trim() || dirname(path);
+  let left = MAX_HTML;
+  const load = async (file: string) => {
+    if ((left -= (await stat(file)).size) < 0) throw new Error("This page and its files are too big to preview (limit 20 MB).");
+    return readFile(file);
+  };
+  const dataUri = async (from: string, ref: string, depth: number): Promise<string | null> => {
+    let rel = ref.replace(/[?#].*$/, "");
+    const type = ASSET_EXT[extname(rel).toLowerCase()];
+    if (!type || depth > 3 || /^([a-z][a-z\d+.-]*:|\/\/)/i.test(rel)) return null;
+    try { rel = decodeURIComponent(rel); } catch {}
+    // "/app.css" means the web root, which is the project folder or its public/
+    for (const p of rel.startsWith("/") ? [join(top, rel), join(top, "public", rel)] : [resolve(dirname(from), rel)]) {
+      const file = await realpath(p).catch(() => null);
+      if (!file?.startsWith(top + sep) || !(await stat(file)).isFile()) continue;
+      const buf = await load(file);
+      const body = type === "text/css" ? Buffer.from(await inline(file, buf.toString("utf8"), depth + 1)) : buf;
+      return `data:${type};base64,${body.toString("base64")}`;
+    }
+    return null;
+  };
+  const inline = async (from: string, text: string, depth = 0): Promise<string> => {
+    let out = "", at = 0;
+    for (const m of text.matchAll(/(\b(?:src|href)\s*=\s*)(["'])([^"'<>\s]+)\2|\burl\(\s*(["']?)([^"')\s]+)\4\s*\)/gi)) {
+      const uri = await dataUri(from, m[3] ?? m[5], depth);
+      if (!uri) continue;
+      out += text.slice(at, m.index) + (m[3] ? `${m[1]}${m[2]}${uri}${m[2]}` : `url(${uri})`);
+      at = m.index + m[0].length;
+    }
+    return out + text.slice(at);
+  };
+  return inline(path, (await load(path)).toString("utf8"));
+}
+
 export const routes: Route[] = [
   { method: "GET", match: "/dirs", handle: async (req, res, url) => {
     const dir = await safeDir(url.searchParams.get("path") || HOME);
@@ -118,6 +159,13 @@ export const routes: Route[] = [
       if (!type) return json(res, 400, { error: "Not an image." });
       res.writeHead(200, { "content-type": type, "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
         "x-content-type-options": "nosniff", "cache-control": "no-cache" }).end(await readFile(path));
+    } else if (what === "html") {
+      const path = await safePath(root, url.searchParams.get("path"));
+      if (!/\.html?$/i.test(path)) return json(res, 400, { error: "Not an HTML file." });
+      const body = await htmlPreview(path);
+      // never add allow-same-origin: the page's scripts would act as the signed-in user, and this server runs commands
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-security-policy": "sandbox allow-scripts allow-forms allow-modals allow-popups",
+        "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "cache-control": "no-cache" }).end(body);
     } else json(res, 404, { error: "Not found" });
   } },
   // Save an edit. `rev` is the version the edit started from: if the file changed since, nothing is written.

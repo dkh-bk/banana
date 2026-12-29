@@ -372,7 +372,18 @@ const PATH_EXTS = new Set([
   "ini", "csv", "txt", "lock", "conf", "sql", "vue", "twig", "graphqls", "neon", "dist", "env"
 ]);
 
+// An HTML file anywhere in the home folder ("file:///…/a.html?x", "/…/a.html", "~/a.html") → its absolute path: the Files panel
+// previews it, so a mockup opens from any device and any project.
+function htmlPath(s) {
+  const m = /^(file:\/\/)?((?:~|\/)[^\s?#]*\.html?)(?:[?#]\S*)?$/i.exec(String(s).trim());
+  if (!m || !state.home) return null;
+  let p = m[2].replace(/^~(?=\/)/, state.home);
+  if (m[1]) try { p = decodeURIComponent(p); } catch {}
+  return p.startsWith(state.home + "/") ? p : null;
+}
 function looksLikePath(s) {
+  const html = htmlPath(s);
+  if (html) return html;
   if (typeof s !== "string" || !s || s.length > 200 || /\s/.test(s)) return null;
   if (/^[-$~<]/.test(s) || s.includes("://") || s.endsWith("/")) return null;
   const clean = s.replace(/:\d+$/, "");
@@ -404,6 +415,7 @@ function fileTarget(target) {
 function mdInline(t, rawHtml = null) {
   const codes = [];
   t = t.replace(/`([^`\n]+)`/g, (_, c) => (codes.push(c), `\u0000c${codes.length - 1}\u0000`));
+  t = t.replace(/(?<![\w(\[])file:\/\/\/[^\s()\[\]<>"'*\u0000]+?\.html?(?:[?#][^\s()*\u0000]*?)?(?=[.,;:!?*]*(?:\s|$))/gi, (c) => (codes.push(c), `\u0000c${codes.length - 1}\u0000`));
   const tags = [];
   if (rawHtml) t = t.replace(/<\/?[a-z][\w-]*(?:\s[^<>]*)?\/?>/gi, (tag) => (tags.push(rawHtml(tag)), `\u0000h${tags.length - 1}\u0000`));
   const imgs = [];
@@ -460,7 +472,8 @@ function mdInline(t, rawHtml = null) {
     let display = state.home && label.startsWith(state.home + "/") ? tilde(label) : label;
     if (lineSuffix && !display.includes(":") && !display.includes("#L")) display += lineSuffix;
     const tip = tilde(raw) + hash;
-    if (state.cwd && raw.startsWith(state.cwd + "/")) {
+    raw = htmlPath(url) ?? raw;
+    if ((state.cwd && raw.startsWith(state.cwd + "/")) || htmlPath(raw)) {
       return `<code class="path" data-path="${esc(raw)}" title="Open in Files: ${esc(tip)}">${esc(display)}</code>`;
     }
     return `<code class="path-ext" title="${esc(tip)}">${esc(display)}</code>`;
@@ -516,8 +529,9 @@ function md(src, top = false, rawHtml = null) {
         } else {
           codeHtml = esc(body);
         }
+        const page = htmlPath(body);
         const run = SHELL_LANGS.has(lang) && body.trim() ? `<button class="cp run" title="Run in terminal" aria-label="Run in terminal">${icon("play", 14)}</button>` : "";
-        out.push(`<div class="code${run ? " runnable" : ""}">${lang ? `<span class="lang">${esc(lang)}</span>` : ""}${run}<button class="cp" title="Copy">${icon("copy", 14)}</button><pre class="hljs"><code>${codeHtml}</code></pre></div>`);
+        out.push(`<div class="code${run ? " runnable" : ""}">${lang ? `<span class="lang">${esc(lang)}</span>` : ""}${run}<button class="cp" title="Copy">${icon("copy", 14)}</button><pre class="hljs"><code${page ? ` class="path" data-path="${esc(page)}" title="Open in Files: ${esc(tilde(page))}"` : ""}>${codeHtml}</code></pre></div>`);
       }
     } else if (!l.trim()) i++;
     else if (rawHtml && /^\s*<\/?[a-z][\w-]*(\s|\/?>|$)/i.test(l)) {

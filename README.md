@@ -82,7 +82,7 @@ Installable PWA with Web Push when a turn finishes. Voice input, mobile layout.
 
 ### Terminal and files
 
-A web terminal (`node-pty`) that survives reloads, and a Files panel to browse, preview and edit files in the session folder, with the file's git history and a branch switch in the header.
+A web terminal (`node-pty`) that survives reloads, and a Files panel to browse, preview and edit files in the session folder (Markdown and HTML pages open rendered, so a mockup an agent made can be viewed from your phone), with the file's git history and a branch switch in the header.
 
 </td>
 </tr>

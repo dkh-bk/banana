@@ -1020,6 +1020,9 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 .fmode button.on { color: var(--text); background: var(--hover); }
 .fmd { padding: 16px 20px 32px; max-width: 860px; background: var(--bg); min-height: 100%; }
 .fmd img { max-width: 100%; height: auto; vertical-align: middle; }
+.fweb { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+a.fbtn { text-decoration: none; }
+.text .code code.path { background: none; padding: 0; font-size: inherit; }
 .fcrumb .sep { opacity: .6; }
 .fcode { flex: 1; min-height: 0; overflow: auto; background: var(--code); }
 .fsrc { display: flex; min-width: max-content; min-height: 100%; }
