@@ -443,7 +443,7 @@ function rowHtml(s, picking, nested = 0, away = false) {
     ? `<button type="button" class="nest" aria-expanded="${!folded}" title="Show or hide nested sessions">${icon("chevron-right", 11)}${nested} nested<i class="dot"></i></button>`
     : away
       ? `<span class="from" title="${esc(tilde(s.cwd))}">${icon("folder", 11)}${esc(folderName(groupKey(s)))}</span>`
-      : s.branch ? `<span>⎇ ${esc(s.branch)}</span>` : "";
+      : "";
   return `<div class="s${picking && sel.ids.has(s.id) ? " picked" : ""}${folded ? " folded" : ""}" data-id="${esc(s.id)}" data-cwd="${esc(s.cwd)}" data-branch="${esc(s.branch ?? "")}" data-backend="${esc(s.backend || "claude")}">
         <span class="t">${picking ? '<span class="ck"></span>' : ""}<span class="st"></span>${s.pinned ? `<span class="pin">${icon("pin", 12)}</span>` : ""}${badge}${esc(s.title || "(untitled)")}</span>
         <button class="more" title="More" aria-label="More">${icon("ellipsis")}</button>
