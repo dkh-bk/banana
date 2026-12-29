@@ -139,3 +139,18 @@ test("markdown is edited in Source and previewed unsaved; text we cannot write b
     await expect(editor(page)).toHaveCount(0);
   }
 });
+
+test("the side panel keeps its own width, whatever the file, and a saved width leaves the font alone", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 850 });
+  writeFileSync(at("wide.txt"), "x".repeat(3000));
+  await open(page, "wide.txt");
+  await expect(page.locator("#fCode textarea")).toBeVisible();
+  const width = () => page.locator("#side").evaluate((e) => Math.round(e.getBoundingClientRect().width));
+  await expect.poll(width).toBe(620);
+  const font = () => page.evaluate(() => getComputedStyle(document.body).font);
+  const before = await font();
+  await page.evaluate(() => localStorage.setItem("filesW", "500"));
+  await page.reload();
+  await expect.poll(width).toBe(500);
+  expect(await font()).toBe(before);
+});

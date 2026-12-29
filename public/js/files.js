@@ -349,7 +349,7 @@ wrap.addEventListener("click", (e) => {
 });
 // Drag the left edge to resize (desktop); the width is remembered.
 {
-  const set = (w) => document.body.style.setProperty("--fw", `${Math.round(w)}px`);
+  const set = (w) => document.body.style.setProperty("--files-w", `${Math.round(w)}px`);
   const saved = Number(localStorage.getItem("filesW")); if (saved) set(saved);
   $("fResize").addEventListener("pointerdown", (e) => {
     e.preventDefault(); $("fResize").classList.add("drag"); $("fResize").setPointerCapture(e.pointerId);
@@ -357,7 +357,7 @@ wrap.addEventListener("click", (e) => {
     const up = () => {
       $("fResize").classList.remove("drag");
       $("fResize").removeEventListener("pointermove", move); $("fResize").removeEventListener("pointerup", up);
-      localStorage.setItem("filesW", parseInt(getComputedStyle(document.body).getPropertyValue("--fw")) || "");
+      localStorage.setItem("filesW", parseInt(getComputedStyle(document.body).getPropertyValue("--files-w")) || "");
     };
     $("fResize").addEventListener("pointermove", move); $("fResize").addEventListener("pointerup", up);
   });

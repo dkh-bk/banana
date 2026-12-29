@@ -1083,7 +1083,7 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 .tool .arg[data-file] { cursor: pointer; } .tool .arg[data-file]:hover { text-decoration: underline; color: var(--accent); }
 
 @media (min-width: 761px) {
-  #side { position: relative; inset: auto; z-index: auto; width: var(--fw, 620px); flex-shrink: 0; border-left: 1px solid var(--line); padding: 0; }
+  #side { position: relative; inset: auto; z-index: auto; width: var(--files-w, 620px); flex-shrink: 0; border-left: 1px solid var(--line); padding: 0; }
   body.fmax main { display: none; } body.fmax #side { flex: 1; width: auto; }
   body.fmax #fResize { display: none; }
   .fbody { flex-direction: row; }
@@ -1098,7 +1098,7 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 }
 @container (max-width: 620px) { header #hMode { display: none; } }
 @media (min-width: 761px) and (max-width: 1100px) {
-  #side:not([hidden]) { position: fixed; inset: 0 0 0 auto; z-index: 30; width: min(var(--fw, 620px), 100vw); box-shadow: 0 0 24px rgba(0,0,0,.35); }
+  #side:not([hidden]) { position: fixed; inset: 0 0 0 auto; z-index: 30; width: min(var(--files-w, 620px), 100vw); box-shadow: 0 0 24px rgba(0,0,0,.35); }
 }
 @media (min-width: 761px) {
   aside { position: relative; z-index: auto; width: var(--sw, var(--side-w)); flex-shrink: 0; transform: none; transition: none;
