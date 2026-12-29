@@ -113,3 +113,34 @@ test("Settings fits a phone, with long passkey names and devices in the Security
     await expect(page.locator('#setDlg .dlg-head')).toBeFocused(); // no focus ring on a theme card
   }
 });
+
+test("phone composer stays small: one row of chips, one line of text, one row of controls", async ({ page }) => {
+  for (const look of ["warm", "clean", "compact"]) for (const width of [320, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await boot(page);
+    await page.evaluate((l) => (window as any).setLook(l), look);
+    await page.evaluate(`state.sessionId = "fake-session"`); // an open session: the folder chip is locked
+    for (const label of ["Auto", "Bypass permissions"]) {
+      const m = await page.evaluate((label) => {
+        (document.getElementById("projBtn") as HTMLButtonElement).disabled = true;
+        const row = document.getElementById("nextRow")!;
+        row.hidden = false;
+        row.innerHTML = '<button class="nchip"><span class="t">Check the remaining screens on mobile again</span></button>';
+        const mode = document.getElementById("mode") as HTMLSelectElement;
+        mode.selectedIndex = [...mode.options].findIndex((o) => o.text === label);
+        const bar = document.querySelector<HTMLElement>(".bar")!;
+        const r = [...bar.querySelectorAll<HTMLElement>("button, select")].filter((e) => e.checkVisibility() && e.id !== "send").map((e) => e.getBoundingClientRect());
+        const box = document.getElementById("box")!.getBoundingClientRect(), next = document.querySelector(".nextrow")!.getBoundingClientRect();
+        return { total: box.bottom - next.top, rows: new Set(r.map((x) => Math.round(x.top))).size, right: Math.max(...r.map((x) => x.right)) <= box.right,
+          apart: r.every((a, i) => !i || a.left >= r[i - 1].right - 1), sideways: document.documentElement.scrollWidth > innerWidth };
+      }, label);
+      expect(m, `${look} ${width}px ${label}`).toEqual({ total: expect.any(Number), rows: 1, right: true, apart: true, sideways: false });
+      expect(m.total, `${look} ${width}px`).toBeLessThanOrEqual(160);
+    }
+  }
+  // long text still grows the box
+  const h = () => page.locator("#prompt").evaluate((e: HTMLElement) => e.offsetHeight);
+  const one = await h();
+  await page.locator("#prompt").fill("a\nb\nc\nd");
+  expect(await h()).toBeGreaterThan(one + 40);
+});

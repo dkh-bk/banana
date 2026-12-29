@@ -865,20 +865,32 @@ select.chip option { background: var(--card); color: var(--text); }
 .cpop .sub span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cpop .note { font-size: var(--fs-xs); color: var(--muted); margin-top: 8px; }
 @media (max-width: 760px) {
-  .box .send { position: absolute; top: 10px; right: 10px; z-index: 2; }
+  .box { padding: 6px 10px 4px; }
+  .box .send { position: absolute; top: 6px; right: 8px; z-index: 2; }
+  #prompt { min-height: 44px; padding: 9px 4px; display: block; }
   .box .ta-wrap, .box .attach { padding-right: 48px; }
   .box .turn-status, .box #handoffChip { padding-right: 48px; }
-  /* phones: two rows instead of one cramped strip.
+  /* New session: two rows instead of one cramped strip.
      Row 1: folder · mode · model (text chips; the folder takes the leftover width and ellipsizes).
      Row 2: attach · context · usage ··· mic (icon buttons). */
-  .bar { flex-wrap: wrap; }
+  .bar { flex-wrap: wrap; gap: 0 2px; margin-top: 0; }
+  /* 44px to tap, 36px to see */
+  .bar .chip { border-block: 4px solid transparent; background-clip: padding-box; border-radius: calc(var(--r) + 4px); }
   .bar::after { content: ""; order: 4; flex-basis: 100%; height: 0; }
   .bar > .popwrap:has(#projBtn) { order: 1; flex: 1 1 0; }
   .bar > #mode { order: 2; flex-shrink: 0; }
   .bar > .popwrap:has(#modelBtn) { order: 3; }
   .bar > #attachBtn, .bar > .popwrap:has(#ctxRing), .bar > .popwrap:has(#usageRing), .bar > .grow, .bar > #micBtn { order: 5; }
   #projBtn { max-width: 100%; } #mode { max-width: 34vw; }
+  /* Open session: the folder is fixed and already in the header, so everything fits one row. */
+  .bar:has(#projBtn:disabled) { flex-wrap: nowrap; }
+  .bar:has(#projBtn:disabled)::after, .bar > .popwrap:has(#projBtn:disabled) { display: none; }
+  .bar:has(#projBtn:disabled) > * { order: 0; }
+  .bar:has(#projBtn:disabled) > #mode { flex-shrink: 1; min-width: 56px; }
+  .bar:has(#projBtn:disabled) > .popwrap:has(#modelBtn) { max-width: 40%; }
 }
+@media (max-width: 380px) { .bar:has(#projBtn:disabled) :is(#attachBtn, #micBtn, #usageRing, #ctxRing) { width: 36px; min-width: 36px; padding: 0; } }
+@media (max-width: 340px) { .bar:has(#projBtn:disabled) > .popwrap:has(#usageRing) { display: none; } }
 /* /usage card in chat */
 .ucard { max-width: 640px; border: 1px solid var(--line); background: var(--card); border-radius: var(--r-lg); padding: 12px 14px; font-size: var(--fs-ui); overflow-wrap: anywhere; }
 .ucard .uc-hdr, .ucard .uc-note, .ucard .uc-sub { color: var(--muted); font-size: var(--fs-sm); }
@@ -1867,6 +1879,15 @@ details.sysnote { display: block; }
 }
 .nchip.cont:hover { background: color-mix(in srgb, var(--accent) 16%, var(--card)); }
 .nchip.cont .ic { width: auto; height: auto; color: var(--accent); }
+@media (max-width: 760px) {
+  .ghost { padding: 9px 4px; white-space: nowrap; text-overflow: ellipsis; }
+  /* one line that scrolls sideways; 36px chips with a 44px tap area */
+  .nextrow { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px 2px; }
+  .nextrow::-webkit-scrollbar { display: none; }
+  .nchip { position: relative; flex: none; min-height: 36px; padding: 4px 13px; max-width: 250px; }
+  .nchip::after { content: ""; position: absolute; inset: -5px 0; }
+  form { padding-top: 2px; }
+}
 .result .lnk {
   border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600;
   cursor: pointer; padding: 0; display: inline-flex; gap: 4px; align-items: center;
