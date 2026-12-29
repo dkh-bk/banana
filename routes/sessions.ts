@@ -271,6 +271,20 @@ async function writeFavorites(folders: string[]): Promise<void> {
   await writeFile(file, JSON.stringify({ folders }, null, 2) + "\n", "utf8");
 }
 
+function quickActionsFile(): string {
+  return process.env.QUICK_ACTIONS_FILE || join(HOME, ".config", "claude-sdk-web", "quick-actions.json");
+}
+
+const isTextList = (x: unknown): x is string[] => Array.isArray(x) && x.every((t) => typeof t === "string");
+
+async function readQuickActions(): Promise<string[]> {
+  try {
+    const { actions } = JSON.parse(await readFile(quickActionsFile(), "utf8"));
+    if (isTextList(actions)) return actions;
+  } catch {}
+  return ["OK", "Review tiếp", "Duyệt"];
+}
+
 function scratchRoot(): string {
   return process.env.SCRATCH_DIR || join(HOME, ".local", "share", "banana", "scratch");
 }
@@ -318,11 +332,12 @@ async function addQuickChatKept(sid: string): Promise<void> {
 
 export const routes: Route[] = [
   { method: "GET", match: "/sessions", handle: async (req, res, url) => {
-    const [sessions, acpSessions, acpBackendsMeta, favorites, quickChatCwd, keptQuick, goAvailable, goModelList, scratchDir] = await Promise.all([
+    const [sessions, acpSessions, acpBackendsMeta, favorites, quickActions, quickChatCwd, keptQuick, goAvailable, goModelList, scratchDir] = await Promise.all([
       listSessions({ limit: 300 }), // all projects; grouped by cwd in the browser
       listAllAcpSessions(),
       acpBackends(),
       readFavorites(),
+      readQuickActions(),
       ensureQuickChatCwd(),
       readQuickChatKept(),
       goKey().then((k) => !!k),
@@ -381,6 +396,7 @@ export const routes: Route[] = [
       efforts: EFFORTS,
       backends,
       favorites,
+      quickActions,
       sessions: listed.map((s) => ({
         ...s,
         groupCwd: inScratch(s.cwd) ? scratchDir : (s as any).groupCwd,
@@ -609,6 +625,19 @@ export const routes: Route[] = [
     }
     await writeFavorites(favorites);
     json(res, 200, { favorites });
+  } },
+  { method: "POST", match: "/quick-actions", handle: async (req, res) => {
+    const body: any = await readJson(req, 20_000).catch(() => null);
+    if (!isTextList(body?.actions)) return json(res, 400, { error: "Body must be { actions: string[] }, 20 KB at most." });
+    const quickActions = body.actions.map((t: string) => t.trim()).filter(Boolean);
+    const file = quickActionsFile();
+    try {
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, JSON.stringify({ actions: quickActions }, null, 2) + "\n", "utf8");
+    } catch {
+      return json(res, 500, { error: "Could not save the quick actions." });
+    }
+    json(res, 200, { quickActions });
   } },
   { method: "POST", match: "/quick-chat/keep", handle: async (req, res) => {
     let body: any;

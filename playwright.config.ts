@@ -44,6 +44,7 @@ export default defineConfig({
       PLUGINS_DIR: "plugins:e2e/fixtures/plugins",
       PLUGINS_FILE: join(tmpdir(), "csw-plugins-e2e.json"),
       FAVORITES_FILE: join(tmpdir(), "csw-favorites-e2e.json"),
+      QUICK_ACTIONS_FILE: join(tmpdir(), "csw-quick-actions-e2e.json"),
       QUICK_CHAT_DIR: join(homedir(), ".cache", "claude-sdk-app", "e2e-quick-chat"),
       SCRATCH_DIR: join(homedir(), ".cache", "claude-sdk-app", "e2e-scratch"),
       QUICK_CHAT_KEPT_FILE: join(tmpdir(), "csw-quick-kept-e2e.json"),

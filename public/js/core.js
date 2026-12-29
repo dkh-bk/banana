@@ -26,7 +26,7 @@ const DEFAULT_ACP_MODEL = { agy: "gemini-4-neon-medium" };
 const GO_DEFAULT_MODEL = "deepseek-v4.1-flash";
 const initEnv = loadSavedEnv();
 const state = {
-  home: "", cwd: "", quickChatCwd: "", scratchDir: "", branch: null, sessionId: null, turns: 0, cost: 0, sessions: [], favorites: [], openTok: 0,
+  home: "", cwd: "", quickChatCwd: "", scratchDir: "", branch: null, sessionId: null, turns: 0, cost: 0, sessions: [], favorites: [], quickActions: [], openTok: 0,
   env: initEnv, backend: initEnv, acpModel: "", backends: {},
   lastAcpModel: { agy: "", go: "" },
   lastMode: { claude: "auto", agy: "auto", go: "auto" },

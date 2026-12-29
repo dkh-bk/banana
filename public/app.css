@@ -1783,7 +1783,16 @@ details.sysnote { display: block; }
   display: flex; align-items: center; gap: 6px; padding: 0 2px 6px; flex-wrap: wrap;
   animation: rowIn .22s var(--ease);
 }
-.nextrow[hidden] { display: none; }
+#nextRow:not([hidden]), #qaRow { display: contents; }
+#qaRow .nchip { max-width: 220px; }
+#qaEdit { padding: 5px 9px; }
+#qaEdit .ic { color: var(--muted); }
+#qaDlg { width: min(460px, 92vw); }
+#qaForm { padding: 0; }
+.qa-list { padding: 4px 16px 8px; display: flex; flex-direction: column; gap: 8px; max-height: 50dvh; overflow: auto; }
+.qa-item { display: flex; gap: 8px; }
+.qa-item input { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 7px 10px; }
+.qa-more { padding: 0 16px 6px; }
 @keyframes rowIn { from { opacity: 0; transform: translateY(4px); } }
 .nchip {
   display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px;

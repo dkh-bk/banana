@@ -454,6 +454,8 @@ function applySessions(d) {
   if (d.quickChatCwd) state.quickChatCwd = d.quickChatCwd;
   if ("scratchDir" in d) state.scratchDir = d.scratchDir ?? "";
   state.favorites = d.favorites ?? state.favorites;
+  state.quickActions = d.quickActions ?? state.quickActions;
+  renderQuickActions();
   if (d.backends) {
     state.backends = d.backends;
     if (state.env !== "claude" && state.backends[state.env]?.available === false) {

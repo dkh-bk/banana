@@ -82,7 +82,11 @@ try {
     <div class="extnote" id="extNote" hidden></div>
     <div id="queueBox" hidden></div>
     <div class="go-note" id="goNote" hidden></div>
-    <div class="nextrow" id="nextRow" hidden></div>
+    <div class="nextrow">
+      <div id="nextRow" hidden></div>
+      <div id="qaRow" role="group" aria-label="Quick actions"></div>
+      <button type="button" class="nchip" id="qaEdit" title="Edit quick actions" aria-label="Edit quick actions"><i data-icon="square-pen" data-size="14"></i></button>
+    </div>
     <button type="button" class="sc-pill" id="scPill" hidden></button>
     <div class="box" id="box">
       <div class="attach" id="attach"></div>
@@ -304,6 +308,19 @@ try {
   </div>
 </dialog>
 
+<dialog id="qaDlg" aria-label="Quick actions">
+  <form id="qaForm">
+    <div class="dlg-head">Quick actions</div>
+    <div class="qa-list" id="qaList"></div>
+    <div class="qa-more"><button type="button" class="btn" id="qaAdd">+ Add</button></div>
+    <div class="dlg-foot">
+      <span class="grow" id="qaErr" role="alert"></span>
+      <button class="btn" type="button" id="qaCancel">Cancel</button>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="setDlg" aria-label="Settings">
   <div class="dlg-head">Settings</div>
   <div class="set">
@@ -388,6 +405,7 @@ try {
 <script src="/js/voice.js"></script>
 <script src="/js/events.js"></script>
 <script src="/js/next.js"></script>
+<script src="/js/quick-actions.js"></script>
 <script src="/js/magic.js"></script>
 <script src="/js/files.js"></script>
 <script src="/js/git.js"></script>

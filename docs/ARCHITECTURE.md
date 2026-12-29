@@ -57,7 +57,7 @@ server.ts ── auth gate (passkey / TOTP session, optional Access JWT)
 
 ## Data on disk
 
-Banana keeps no database. Agent sessions stay where each agent writes them (`~/.claude/projects` for Claude Code). Banana's own state is a few small JSON files under `~/.config`, `~/.cache` and `~/.local/share` (auth, push subscriptions, plugins, favorites, reviews, quick chats, session nesting, scratch folders); each path can be moved with an env variable listed in `.env.example`.
+Banana keeps no database. Agent sessions stay where each agent writes them (`~/.claude/projects` for Claude Code). Banana's own state is a few small JSON files under `~/.config`, `~/.cache` and `~/.local/share` (auth, push subscriptions, plugins, favorites, quick actions, reviews, quick chats, session nesting, scratch folders); each path can be moved with an env variable listed in `.env.example`.
 
 ## Agents working together
 
