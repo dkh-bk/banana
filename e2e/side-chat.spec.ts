@@ -67,6 +67,17 @@ test.describe("Side chat API", () => {
 });
 
 test.describe("Side chat lifecycle", () => {
+  test("a running side chat is not listed as a session", async ({ request }) => {
+    const main = randomUUID(), side = randomUUID();
+    // the Bash call waits for a permission answer, so the side chat stays running while the list is read
+    const r = await request.post("/prompt", { data: { sessionId: side, isNew: true, sideOf: main, text: "Run the shell command `sleep 30` with the Bash tool.", cwd: SANDBOX, model: "haiku", effort: "low", mode: "default" } });
+    expect(r.status()).toBe(202);
+    await expect.poll(async () => (await (await request.get(`/side-chats?from=${main}`)).json())[0]?.busy, { timeout: 10_000 }).toBe(true);
+    const ids = (await (await request.get("/sessions")).json()).sessions.map((s: any) => s.id);
+    expect(ids).not.toContain(side);
+    await request.post(`/sessions/${main}/delete`, { data: {} }); // ends main's side chats
+  });
+
   test("Bypass is refused without ending the side chat, and deleting main ends its side chats", async ({ request }) => {
     const main = randomUUID(), side = randomUUID();
     const turn = async (data: object) => {

@@ -6,7 +6,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { listSessions, getSessionMessages, getSessionInfo, renameSession, forkSession, archiveSession, deleteSession, tagSession } from "@anthropic-ai/claude-agent-sdk";
 import { HOME, UUID, json, readJson, safeDir, cwdFromFile, type Route } from "../lib/http.js";
 import { logTestSession } from "../lib/e2e-log.js";
-import { MODES, MODELS, EFFORTS, runs, hosts, closeHost, dropSideChatsOf, rewindAt, probe } from "../lib/agent.js";
+import { MODES, MODELS, EFFORTS, runs, hosts, closeHost, sideChats, dropSideChatsOf, rewindAt, probe } from "../lib/agent.js";
 import { isAcpId, splitAcpId, acpRuns, acpBackends, listAllAcpSessions, acpSessionCwd, loadAcpHistory, deleteAcpSession } from "../lib/acp.js";
 import { goKey, goModels, GO_BLOCKED_DIRS, GO_DEFAULT_MODEL } from "../lib/go.js";
 import { itemsFromClaude, itemsFromAcp, handoffMarkdown, handoffPrompt, type Env, type Item } from "../lib/handoff.js";
@@ -367,7 +367,7 @@ export const routes: Route[] = [
       go: { available: goAvailable, models: goModelList, blockedDirs: GO_BLOCKED_DIRS, defaultModel: GO_DEFAULT_MODEL },
     };
     const reviewSids = await reviewSessionIds();
-    const visible = (id: string, cwd?: string) => !reviewSids.has(id) && (!cwd || cwd !== quickChatCwd || keptQuick.has(id));
+    const visible = (id: string, cwd?: string) => !reviewSids.has(id) && !sideChats.has(id) && (!cwd || cwd !== quickChatCwd || keptQuick.has(id));
     const listed = [
       // a brand-new session has no transcript yet for its first moments; list it from its run
       ...[...runs].filter(([id, r]) => visible(id, r.cwd) && !sessions.some((s) => s.sessionId === id)).map(([id, r]) => ({ id, backend: r.backend ?? "claude", pinned: false, title: r.title, lastModified: Date.now(), cwd: r.cwd, branch: null })),
