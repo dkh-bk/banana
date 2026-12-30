@@ -52,7 +52,7 @@ const start = async (page: Page) => {
   await page.waitForFunction(() => (0, eval)("state.home && state.cwd"));
 };
 
-test("every way an agent writes the path becomes clickable, other outside files do not", async ({ page }) => {
+test("every way an agent writes the path becomes clickable, files outside the home folder do not", async ({ page }) => {
   await start(page);
   const paths = (src: string) => page.evaluate((s) => {
     const el = document.createElement("div"); el.innerHTML = (window as any).md(s);
@@ -61,7 +61,9 @@ test("every way an agent writes the path becomes clickable, other outside files 
   const tilde = PAGE.replace(homedir(), "~"), F = "```";
   for (const src of [`${F}\nfile://${PAGE}\n${F}`, `${F}\nfile://${PAGE}?theme=dark\n${F}`, `\`file://${PAGE}\``, `\`${PAGE}\``, `\`${tilde}\``,
     `[mock](file://${PAGE})`, `[mock](${tilde})`, `Open file://${PAGE}.`]) expect(await paths(src), src).toEqual([PAGE]);
-  for (const src of ["`/etc/x.html`", `\`${join(DIR, "docs/app.js")}\``, `${F}\nfile:///etc/x.html\n${F}`]) expect(await paths(src), src).toEqual([]);
+  // Any other file in the home folder opens too; outside it the server refuses, so no link
+  expect(await paths(`\`${join(DIR, "docs/app.js")}\``)).toEqual([join(DIR, "docs/app.js")]);
+  for (const src of ["`/etc/x.html`", "`/etc/x.js`", `${F}\nfile:///etc/x.html\n${F}`]) expect(await paths(src), src).toEqual([]);
 });
 
 test("the preview runs the page without access to the app, and switches to source", async ({ page }) => {

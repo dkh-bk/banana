@@ -400,16 +400,18 @@ function htmlPath(s) {
   if (m[1]) try { p = decodeURIComponent(p); } catch {}
   return p.startsWith(state.home + "/") ? p : null;
 }
+// The server reads any file under the home folder, so links anywhere in it open in the Files panel.
+const inHome = (p) => typeof state !== "undefined" && !!state?.home && p.startsWith(state.home + "/");
 function looksLikePath(s) {
   const html = htmlPath(s);
   if (html) return html;
   if (typeof s !== "string" || !s || s.length > 200 || /\s/.test(s)) return null;
-  if (/^[-$~<]/.test(s) || s.includes("://") || s.endsWith("/")) return null;
-  const clean = s.replace(/:\d+$/, "");
+  if (/^([-$<]|~(?!\/))/.test(s) || s.includes("://") || s.endsWith("/")) return null;
+  let clean = s.replace(/:\d+$/, "");
   if (!clean || clean.endsWith("/")) return null;
-  if (clean.startsWith("/")) {
-    if (typeof state === "undefined" || !state?.cwd || !clean.startsWith(state.cwd + "/")) return null;
-  }
+  if (clean.startsWith("~/")) clean = typeof state !== "undefined" && state?.home ? state.home + clean.slice(1) : "";
+  if (clean.startsWith("/") && !inHome(clean)) return null;
+  if (!clean) return null;
   const last = clean.split("/").pop();
   if (!last) return null;
   const dot = last.lastIndexOf(".");
@@ -419,7 +421,7 @@ function looksLikePath(s) {
   return clean;
 }
 
-// A markdown link target that is a project file ("src/a.ts:12", "./a.md#L3", "~/x/y") as a file:// URL, else null.
+// A markdown link target that is a file ("src/a.ts:12", "./a.md#L3", "~/x/y"), resolved from the session folder, as a file:// URL, else null.
 function fileTarget(target) {
   if (!state.cwd || !/[/.]/.test(target) || /^(#|\/\/|[a-z][a-z\d+.-]*:(?!\d))/i.test(target)) return null;
   const path = target.replace(/^~(?=\/)/, state.home || "~").replace(/:(\d+)(?:-(\d+)|:\d+)?$/, (_, a, b) => `#L${a}${b ? "-" + b : ""}`);
@@ -492,7 +494,7 @@ function mdInline(t, rawHtml = null) {
     if (lineSuffix && !display.includes(":") && !display.includes("#L")) display += lineSuffix;
     const tip = tilde(raw) + hash;
     raw = htmlPath(url) ?? raw;
-    if ((state.cwd && raw.startsWith(state.cwd + "/")) || htmlPath(raw)) {
+    if (inHome(raw) || htmlPath(raw)) {
       return `<code class="path" data-path="${esc(raw)}" title="Open in Files: ${esc(tip)}">${esc(display)}</code>`;
     }
     return `<code class="path-ext" title="${esc(tip)}">${esc(display)}</code>`;

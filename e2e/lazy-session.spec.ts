@@ -98,9 +98,10 @@ test.describe("Lazy session load and file links", () => {
     const lastText = page.locator("#wrap .text").last();
     const inProjLink = lastText.locator('code.path[data-path$="public/js/core.js"]');
     await expect(inProjLink).toHaveText("core.js:663");
-    const extLink = lastText.locator("code.path-ext");
+    // A file in another folder of the home directory is a link too
+    const extLink = lastText.locator(`code.path[data-path="${HOME}/.agents/AGENTS.md"]`);
     await expect(extLink).toHaveText("AGENTS.md");
-    await expect(extLink).toHaveAttribute("title", "~/.agents/AGENTS.md");
+    await expect(extLink).toHaveAttribute("title", "Open in Files: ~/.agents/AGENTS.md");
     await expect(lastText).toContainText("~/claude-sdk-app/lib/acp.ts");
     await expect(lastText).not.toContainText("file://");
 
