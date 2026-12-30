@@ -97,6 +97,12 @@ async function procAlive(pid: number, procStart?: number): Promise<boolean> {
   const stat = await readFile(`/proc/${pid}/stat`, "utf8");
   return !procStart || stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19] === String(procStart);
 }
+// A CLI this server started itself: a turn, or a short probe() that resumes a session to read its context.
+// One started in the web terminal has the shell as its parent, so it still counts as external.
+async function startedHere(pid: number): Promise<boolean> {
+  const stat = await readFile(`/proc/${pid}/stat`, "utf8");
+  return stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1] === String(process.pid);
+}
 async function findHostPid(host: Host) {
   for (let i = 0; i < 10 && host.pid === undefined && hosts.get(host.sid) === host; i++) {
     if (i) await new Promise((r) => setTimeout(r, 500));
@@ -132,6 +138,7 @@ async function scanExternal() {
       if (hostPids.has(p.pid)) continue;
       if (pendingPidSids.has(p.sessionId) && p.entrypoint === "sdk-ts") continue;
       if (!(await procAlive(p.pid, p.procStart))) continue;
+      if (p.entrypoint === "sdk-ts" && (await startedHere(p.pid))) continue;
       const rawStart = typeof p.procStart === "number" ? p.procStart : typeof p.procStart === "string" && p.procStart ? Number(p.procStart) : undefined;
       const procStart = typeof rawStart === "number" && Number.isFinite(rawStart) ? rawStart : undefined;
       let list = found.get(p.sessionId);
