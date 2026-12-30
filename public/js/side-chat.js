@@ -311,7 +311,10 @@ function showSidePane(on) {
 function openSideChat(question) {
   if (!claudeLike()) return;
   showSidePane(true);
-  if (question && question.trim()) sendSide(question);
+  if (question && question.trim()) {
+    if (sideActive()?.started) newSideTab(sideFrom()); // each /btw is its own side chat
+    sendSide(question);
+  }
   else $("sPrompt").focus();
 }
 

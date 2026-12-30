@@ -174,6 +174,10 @@ test.describe("Side chat UI", () => {
     await page.locator("#sPrompt").press("Enter");
     await expect(page.locator("#sidechat .tool").last()).toBeVisible({ timeout: 60_000 });
     await expect(page.locator("#sidechat .sc-log")).toContainText("banana", { timeout: 60_000 });
+    await page.locator("#prompt").fill("/btw Reply with one word: second.");
+    await page.locator("#prompt").press("Enter");
+    await expect(page.locator("#sidechat .stab")).toHaveCount(2);
+    await expect(page.locator("#sidechat .stab.on")).toContainText("second");
   });
 
   test("Ctrl+; toggles the pane", async ({ page }) => {
