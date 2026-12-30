@@ -211,6 +211,8 @@ body.nav #scrim { display: block; position: fixed; inset: 0; z-index: 39; backgr
 .proj.faved summary .fav.pop .ic { animation: favpop .35s var(--ease); }
 @keyframes favpop { 0% { transform: scale(.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
 .proj.fav-last { padding-bottom: 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.proj summary .newtag { display: none; flex: none; margin-left: auto; }
+.proj:not([open]):has(.s.unread) summary .newtag { display: inline-block; }
 .proj summary .count { opacity: 0; color: var(--muted); font-weight: 400; font-size: var(--fs-sm); transition: opacity .15s var(--ease); }
 .proj summary .plus, .proj summary .selbtn { opacity: 0; border: 0; background: none; cursor: pointer; padding: 0; width: 44px; height: 44px; margin: -6px 0; border-radius: var(--r); color: var(--muted); display: inline-grid; place-items: center; transition: opacity .15s var(--ease), background .15s var(--ease), color .15s var(--ease); }
 .proj summary .plus .ic, .proj summary .selbtn .ic { width: 22px; height: 22px; }
@@ -439,11 +441,12 @@ body.hasterm .code .run { display: inline-block; }
   .npick .list { max-height: 46dvh; }
   .s .nest { padding: 4px 10px 8px; margin: -2px -4px -8px; } /* grows down, not over the title */
 }
-.s.waiting .st, .s.unread .st, .s.ext .st { display: inline-block; font-size: var(--fs-xs); font-weight: 500; line-height: 1.25; padding: 1px 6px; border-radius: var(--r-pill); vertical-align: 1px; }
+.s.waiting .st, .s.unread .st, .s.ext .st { display: inline-block; }
+:is(.s.waiting, .s.unread, .s.ext) .st, .proj summary .newtag { font-size: var(--fs-xs); font-weight: 500; line-height: 1.25; padding: 1px 6px; border-radius: var(--r-pill); vertical-align: 1px; }
 .s.waiting .st { color: #d9822b; background: color-mix(in srgb, #d9822b 16%, transparent); border: 1px solid color-mix(in srgb, #d9822b 35%, transparent); }
 .s.waiting .st::after { content: "Input"; }
-.s.unread .st { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
-.s.unread .st::after { content: "New"; }
+.s.unread .st, .proj summary .newtag { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.s.unread .st::after, .proj summary .newtag::after { content: "New"; }
 .s.unread .t { font-weight: 600; color: var(--text); }
 /* open in another Claude process (CLI, desktop, IDE): soft pill, pulsing while it works */
 .s.ext .st { color: var(--muted); background: var(--hover); border: 1px solid var(--line); }

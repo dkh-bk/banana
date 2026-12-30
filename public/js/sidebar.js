@@ -476,12 +476,13 @@ function applySessions(d) {
   }
   const filtered = d.sessions.filter((s) => matchesEnv(s));
   const groups = new Map();
-  // running (or waiting for an answer) sessions first, then pinned, then the server's recency order
+  // running (or waiting for an answer) sessions first, then New ones, then pinned, then the server's recency order
   const live = (id) => runs.has(id) || [...perms.values()].includes(id);
+  const rank = (id) => (live(id) || goRuns.has(id) ? 2 : unread.has(id) ? 1 : 0);
   const ids = new Set(filtered.map((s) => s.id));
   // a family (parent + nested) takes the place of its first member; each folder's list keeps the parent before its nested ones
   const families = new Map();
-  for (const s of [...filtered].sort((a, b) => live(b.id) - live(a.id) || b.pinned - a.pinned)) {
+  for (const s of [...filtered].sort((a, b) => rank(b.id) - rank(a.id) || b.pinned - a.pinned)) {
     const id = isNested(s, ids) ? s.parent : s.id;
     (families.get(id) ?? families.set(id, []).get(id)).push(s);
   }
@@ -497,7 +498,7 @@ function applySessions(d) {
   const curGroup = groupWith((s) => s.id === state.sessionId) ?? groupWith((s, key) => s.cwd === state.cwd && groupKey(s) === key) ?? freshCwd();
   if (curGroup && !groups.has(curGroup)) groups.set(curGroup, []);
   const hasRun = (list) => (list.some((s) => live(s.id)) ? 1 : 0);
-  const groupTs = (cwd, list) => families.get(list[0]?.id)?.[0].lastModified ?? (cwd === curGroup ? Infinity : 0);
+  const groupTs = (cwd, list) => (list.length ? Math.max(...list.map((s) => s.lastModified)) : cwd === curGroup ? Infinity : 0);
   const order = [...groups].sort((a, b) =>
     (favSet.has(b[0]) ? 1 : 0) - (favSet.has(a[0]) ? 1 : 0)
     || hasRun(b[1]) - hasRun(a[1])
@@ -530,7 +531,7 @@ function applySessions(d) {
     const scratch = inScratch(cwd);
     return `
     <details class="proj${picking ? " selecting" : ""}${faved ? " faved" : ""}${favLast ? " fav-last" : ""}" data-cwd="${esc(cwd)}"${isOpen(cwd, picking) ? " open" : ""}>
-      <summary title="${esc(cwd)}"><span class="pic">${icon(scratch ? "square-pen" : "folder", 15)}</span><span class="pname">${esc(folderName(cwd))}</span>${scratch ? "" : `<button class="fav${popping === cwd ? " pop" : ""}" data-fav="${esc(cwd)}" title="${favLabel}" aria-label="${favLabel}">${icon("star", 15)}</button>`}<span class="count">${list.length || ""}</span>
+      <summary title="${esc(cwd)}"><span class="pic">${icon(scratch ? "square-pen" : "folder", 15)}</span><span class="pname">${esc(folderName(cwd))}</span>${scratch ? "" : `<button class="fav${popping === cwd ? " pop" : ""}" data-fav="${esc(cwd)}" title="${favLabel}" aria-label="${favLabel}">${icon("star", 15)}</button>`}<span class="newtag"></span><span class="count">${list.length || ""}</span>
         ${list.length ? `<button class="selbtn" data-sel="${esc(cwd)}" title="${picking ? "Stop selecting" : "Select sessions"}" aria-label="${picking ? "Stop selecting" : "Select sessions"}">${icon(picking ? "x" : "square-check", 16)}</button>` : ""}
         <button class="plus" data-new="${esc(cwd)}" title="New session in ${esc(tilde(cwd))}" aria-label="New session in ${esc(tilde(cwd))}">${icon("plus", 16)}</button></summary>
       ${list.filter((s) => !isNested(s, ids)).map((top) => {

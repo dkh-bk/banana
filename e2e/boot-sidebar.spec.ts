@@ -50,6 +50,29 @@ test("the first session started from the home view opens its folder", async ({ p
   expect(await openFolders(page)).toHaveLength(1);
 });
 
+test("running sessions come first, then New ones, and a closed folder with a New one says so", async ({ page }) => {
+  await page.addInitScript((id) => localStorage.setItem("unread", JSON.stringify([id])), uid(38));
+  await open(page, `/?session=${uid(1)}`);
+  await page.evaluate(([run, go]) => (window as any).eval(`runs.set("${run}", { events: [] }); goRuns.set("${go}", 1); redrawSessions();`), [uid(39), uid(40)]);
+  const folder = (cwd: string) => page.locator(`.proj[data-cwd="${cwd}"]`);
+  const ids = () => folder(A).locator(".s").evaluateAll((els) => els.slice(0, 4).map((e) => (e as HTMLElement).dataset.id));
+  expect(await ids()).toEqual([uid(39), uid(40), uid(38), uid(1)]);
+  // an old New session on top does not push its folder below less recent ones
+  await page.evaluate(() => (window as any).eval("runs.clear(); goRuns.clear(); redrawSessions();"));
+  expect(await ids()).toEqual([uid(38), uid(1), uid(2), uid(3)]);
+  const at = (cwd: string) => page.locator(".proj").evaluateAll((els, c) => els.findIndex((e) => (e as HTMLElement).dataset.cwd === c), cwd);
+  await page.evaluate((id) => (window as any).eval(`state.sessions.find((s) => s.id === "${id}").lastModified = 1; redrawSessions();`), uid(38));
+  expect(await at(A)).toBeLessThan(await at(B));
+
+  const mark = (cwd: string) => folder(cwd).locator("summary .newtag");
+  await expect(mark(A)).toBeHidden(); // open: the row itself shows New
+  await folder(A).locator(".pname").click();
+  await expect(mark(A)).toBeVisible();
+  await expect(mark(B)).toBeHidden();
+  await page.evaluate(() => (window as any).eval("unread.clear(); render();"));
+  await expect(mark(A)).toBeHidden();
+});
+
 test("a link to an archived session opens it, with its row marked, until another one is opened", async ({ page, request }) => {
   const list = async (q = "") => (await (await request.get("/sessions" + q)).json()).sessions as any[];
   const src = (await list()).find((x) => x.backend === "claude" && !x.parent);
