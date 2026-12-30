@@ -821,6 +821,7 @@ test.describe("Agent (real Haiku calls)", () => {
     const a = page.locator(`.s[data-id="${aId}"]`);
 
     // B: a new session in the same folder while A waits.
+    await page.locator(`.proj[data-cwd="${SANDBOX}"] > summary`).hover(); // the + shows on hover only
     await page.locator(`.proj[data-cwd="${SANDBOX}"] [data-new]`).click();
     await expect(a).toHaveClass(/waiting/);
     await expect(page.locator("#send")).toHaveText(/Send/); // B is not busy
