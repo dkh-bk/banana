@@ -64,13 +64,39 @@ test("running sessions come first, then New ones, and a closed folder with a New
   await page.evaluate((id) => (window as any).eval(`state.sessions.find((s) => s.id === "${id}").lastModified = 1; redrawSessions();`), uid(38));
   expect(await at(A)).toBeLessThan(await at(B));
 
-  const mark = (cwd: string) => folder(cwd).locator("summary .newtag");
+  const mark = (cwd: string) => folder(cwd).locator("summary .marks .mk-new");
   await expect(mark(A)).toBeHidden(); // open: the row itself shows New
   await folder(A).locator(".pname").click();
   await expect(mark(A)).toBeVisible();
   await expect(mark(B)).toBeHidden();
   await page.evaluate(() => (window as any).eval("unread.clear(); render();"));
   await expect(mark(A)).toBeHidden();
+});
+
+test("a closed folder shows a spinner for running and claude-go sessions, and Input for a waiting one", async ({ page }) => {
+  await open(page, "/");
+  const mark = (cwd: string, kind: string) => page.locator(`.proj[data-cwd="${cwd}"] summary .marks .mk-${kind}`);
+  const live = (js: string) => page.evaluate((x) => (window as any).eval(`${x}; render();`), js);
+  await expect(mark(BUSY, "run")).toBeVisible();
+  await expect(mark(BUSY, "input")).toBeHidden();
+  await expect(mark(A, "run")).toBeHidden();
+  await live(`perms.set("p1", "${uid(RUNNING)}")`);
+  await expect(mark(BUSY, "input")).toBeVisible();
+  await expect(mark(BUSY, "run")).toBeHidden();
+  await live(`goRuns.set("${uid(1)}", 1); unread.add("${uid(2)}")`);
+  await expect(mark(A, "run")).toBeVisible();
+  await expect(mark(A, "new")).toBeVisible(); // both at once: neither hides the other
+  expect((await mark(A, "new").boundingBox())!.height).toBeLessThan(24); // a pill, no style of the New button leaks in
+  // all three at once, with the hover buttons out: the folder name stays readable
+  await live(`perms.set("p2", "${uid(3)}")`);
+  const name = page.locator(`.proj[data-cwd="${A}"] .pname`);
+  await page.locator(`.proj[data-cwd="${A}"] summary`).hover();
+  await expect(mark(A, "input")).toBeVisible();
+  await expect(mark(A, "new")).toBeVisible();
+  expect(await name.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+  await name.click();
+  await expect(mark(A, "run")).toBeHidden(); // open: the rows show it
+  await expect(mark(A, "new")).toBeHidden();
 });
 
 test("a link to an archived session opens it, with its row marked, until another one is opened", async ({ page, request }) => {

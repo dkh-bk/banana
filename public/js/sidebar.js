@@ -531,7 +531,7 @@ function applySessions(d) {
     const scratch = inScratch(cwd);
     return `
     <details class="proj${picking ? " selecting" : ""}${faved ? " faved" : ""}${favLast ? " fav-last" : ""}" data-cwd="${esc(cwd)}"${isOpen(cwd, picking) ? " open" : ""}>
-      <summary title="${esc(cwd)}"><span class="pic">${icon(scratch ? "square-pen" : "folder", 15)}</span><span class="pname">${esc(folderName(cwd))}</span>${scratch ? "" : `<button class="fav${popping === cwd ? " pop" : ""}" data-fav="${esc(cwd)}" title="${favLabel}" aria-label="${favLabel}">${icon("star", 15)}</button>`}<span class="newtag"></span><span class="count">${list.length || ""}</span>
+      <summary title="${esc(cwd)}"><span class="pic">${icon(scratch ? "square-pen" : "folder", 15)}</span><span class="pname">${esc(folderName(cwd))}</span>${scratch ? "" : `<button class="fav${popping === cwd ? " pop" : ""}" data-fav="${esc(cwd)}" title="${favLabel}" aria-label="${favLabel}">${icon("star", 15)}</button>`}<span class="marks"><i class="mk-run" role="img" aria-label="Running" title="Running"></i><i class="mk-input"></i><i class="mk-new" role="img" aria-label="New" title="New"></i></span><span class="count">${list.length || ""}</span>
         ${list.length ? `<button class="selbtn" data-sel="${esc(cwd)}" title="${picking ? "Stop selecting" : "Select sessions"}" aria-label="${picking ? "Stop selecting" : "Select sessions"}">${icon(picking ? "x" : "square-check", 16)}</button>` : ""}
         <button class="plus" data-new="${esc(cwd)}" title="New session in ${esc(tilde(cwd))}" aria-label="New session in ${esc(tilde(cwd))}">${icon("plus", 16)}</button></summary>
       ${list.filter((s) => !isNested(s, ids)).map((top) => {

@@ -211,8 +211,14 @@ body.nav #scrim { display: block; position: fixed; inset: 0; z-index: 39; backgr
 .proj.faved summary .fav.pop .ic { animation: favpop .35s var(--ease); }
 @keyframes favpop { 0% { transform: scale(.6); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
 .proj.fav-last { padding-bottom: 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-.proj summary .newtag { display: none; flex: none; margin-left: auto; }
-.proj:not([open]):has(.s.unread) summary .newtag { display: inline-block; }
+/* a closed folder shows the marks of the sessions inside it */
+.marks { display: inline-flex; align-items: center; gap: 6px; flex: none; margin-left: auto; }
+.marks i { display: none; font-style: normal; }
+.proj:not([open]):has(.s:is(.running, .go)) .marks .mk-run, .proj:not([open]):has(.s.waiting) .marks .mk-input, .proj:not([open]):has(.s.unread) .marks .mk-new { display: inline-block; }
+/* room for the folder name: no count and Select while marks show, and New shrinks to a dot next to Input */
+.proj:not([open]):has(.s:is(.running, .go, .waiting, .unread)) summary :is(.count, .selbtn) { display: none; }
+.proj:has(.s.waiting) .marks .mk-new { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); }
+.proj:has(.s.waiting) .marks .mk-new::after { content: none; }
 .proj summary .count { opacity: 0; color: var(--muted); font-weight: 400; font-size: var(--fs-sm); transition: opacity .15s var(--ease); }
 .proj summary .plus, .proj summary .selbtn { opacity: 0; border: 0; background: none; cursor: pointer; padding: 0; width: 44px; height: 44px; margin: -6px 0; border-radius: var(--r); color: var(--muted); display: inline-grid; place-items: center; transition: opacity .15s var(--ease), background .15s var(--ease), color .15s var(--ease); }
 .proj summary .plus .ic, .proj summary .selbtn .ic { width: 22px; height: 22px; }
@@ -404,7 +410,8 @@ body.hasterm .code .run { display: inline-block; }
 .s .t .pin .ic { vertical-align: -2px; }
 /* status: spinner while Claude works, "Input" when it waits for a permission answer, "New" when done but unseen */
 .s .st { display: none; margin-right: 6px; }
-.s.running .st { display: inline-block; vertical-align: -2px; width: 12px; height: 12px; box-sizing: border-box; border: 2px solid color-mix(in srgb, var(--accent) 22%, transparent); border-top-color: var(--accent); border-right-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
+.s.running .st { display: inline-block; vertical-align: -2px; }
+.s.running .st, .marks .mk-run { width: 12px; height: 12px; box-sizing: border-box; border: 2px solid color-mix(in srgb, var(--accent) 22%, transparent); border-top-color: var(--accent); border-right-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
 /* running row: faint accent tint, a light sweeping along the folder rail, "Running" before the age */
 .s.running:not(.active) { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .s.running:not(.active):hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
@@ -442,11 +449,11 @@ body.hasterm .code .run { display: inline-block; }
   .s .nest { padding: 4px 10px 8px; margin: -2px -4px -8px; } /* grows down, not over the title */
 }
 .s.waiting .st, .s.unread .st, .s.ext .st { display: inline-block; }
-:is(.s.waiting, .s.unread, .s.ext) .st, .proj summary .newtag { font-size: var(--fs-xs); font-weight: 500; line-height: 1.25; padding: 1px 6px; border-radius: var(--r-pill); vertical-align: 1px; }
-.s.waiting .st { color: #d9822b; background: color-mix(in srgb, #d9822b 16%, transparent); border: 1px solid color-mix(in srgb, #d9822b 35%, transparent); }
-.s.waiting .st::after { content: "Input"; }
-.s.unread .st, .proj summary .newtag { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
-.s.unread .st::after, .proj summary .newtag::after { content: "New"; }
+:is(.s.waiting, .s.unread, .s.ext) .st, .marks :is(.mk-input, .mk-new) { font-size: var(--fs-xs); font-weight: 500; line-height: 1.25; padding: 1px 6px; border-radius: var(--r-pill); vertical-align: 1px; }
+.s.waiting .st, .marks .mk-input { color: #d9822b; background: color-mix(in srgb, #d9822b 16%, transparent); border: 1px solid color-mix(in srgb, #d9822b 35%, transparent); }
+.s.waiting .st::after, .marks .mk-input::after { content: "Input"; }
+.s.unread .st, .marks .mk-new { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.s.unread .st::after, .marks .mk-new::after { content: "New"; }
 .s.unread .t { font-weight: 600; color: var(--text); }
 /* open in another Claude process (CLI, desktop, IDE): soft pill, pulsing while it works */
 .s.ext .st { color: var(--muted); background: var(--hover); border: 1px solid var(--line); }
