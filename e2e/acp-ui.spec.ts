@@ -2,6 +2,9 @@ import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { expandedSteps } from "./expanded-steps.js";
+
+test.use(expandedSteps);
 
 const CACHE_ROOT = join(homedir(), ".cache", "claude-sdk-app");
 const CONTINUE_WORK_DIR = join(CACHE_ROOT, "e2e-continue-work");

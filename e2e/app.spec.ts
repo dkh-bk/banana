@@ -7,6 +7,9 @@ import { homedir } from "node:os";
 const REPO = basename(process.cwd());
 const REPO_HOME = "~/" + relative(homedir(), process.cwd()); // as the header shows it
 import { crc32, deflateSync } from "node:zlib";
+import { expandedSteps } from "./expanded-steps.js";
+
+test.use(expandedSteps);
 
 // Solid-color RGB PNG built with stdlib only.
 function solidPng(size: number, [r, g, b]: number[]): Buffer {

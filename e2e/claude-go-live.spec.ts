@@ -4,6 +4,9 @@ import { appendFileSync, mkdirSync, rmSync, unlinkSync, writeFileSync } from "no
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { logTestSession } from "../lib/e2e-log.js";
+import { expandedSteps } from "./expanded-steps.js";
+
+test.use(expandedSteps);
 
 const GO_DIR = process.env.GO_SESSIONS_DIR ?? join(tmpdir(), "csw-go-sessions-e2e");
 const PROJECT_DIR = join(homedir(), ".claude", "projects", "-e2e-sandbox-go-live");

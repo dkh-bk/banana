@@ -747,7 +747,7 @@ function renderAcpEvents(evs, base = null) {
     else if (ev.type === "tool_result") setToolResult(ev.id, ev.content, ev.isError);
   }
   renderIdx = null;
-  renderTarget.querySelectorAll(".tool.running").forEach((d) => d.classList.remove("running"));
+  endSteps(renderTarget);
 }
 
 function renderClaudeMessages(msgs, { keepRunning = false, base = null } = {}) {
@@ -776,7 +776,7 @@ function renderClaudeMessages(msgs, { keepRunning = false, base = null } = {}) {
     }
   }
   renderIdx = null;
-  if (!keepRunning) renderTarget.querySelectorAll(".tool.running").forEach((d) => d.classList.remove("running"));
+  if (!keepRunning) endSteps(renderTarget);
 }
 
 // Live follow for the open session while another process (claude-go, CLI) runs it: poll the
@@ -882,6 +882,7 @@ async function loadOlderMessages() {
     } else {
       wrap.prepend(...nodes);
     }
+    joinSteps(nodes.at(-1), nodes.at(-1)?.nextElementSibling);
     p.nextBefore = data.start ?? 0;
     p.hasMore = !!data.hasMore;
     p.loading = false;
@@ -1067,13 +1068,13 @@ function openMenu(row, btn) {
   const running = runs.has(id);
   const items = acp
     ? [
-        ["open", "Open in", ">"], ["continue", "Continue in", "›"], ["select", "Select", "S"], null,
+        ["open", "Open in", ">"], ["continue", "Continue in", "›"], ["select", "Select", "S"], ["steps", "Agent steps", "V"], null,
         ["delete", "Delete", "D", "danger"],
       ]
     : [
         ["open", "Open in", ">"], ["pin", s.pinned ? "Unpin" : "Pin", "P"], null,
         ["rename", "Rename", "R"], ["fork", "Fork", "F"], ["continue", "Continue in", "›"], ["select", "Select", "S"],
-        ["nest", "Nest under", "N"], ...(s.parent ? [["top", "Move to top level", "T"]] : []), null,
+        ["nest", "Nest under", "N"], ...(s.parent ? [["top", "Move to top level", "T"]] : []), ["steps", "Agent steps", "V"], null,
         ["archive", "Archive", "A"], ["delete", "Delete", "D", "danger"],
       ];
   menuEl = document.createElement("div");
@@ -1089,6 +1090,7 @@ function openMenu(row, btn) {
       if (k === "continue") return showContinueSub(row, btn);
       if (k === "select") return startSelect(row.closest(".proj").dataset.cwd, id);
       if (k === "nest") return showNestSub(row, btn);
+      if (k === "steps") return showStepsSub(row, btn);
       if (k === "top") await sessAct(id, "nest", { parent: null });
       if (["rename", "archive", "delete"].includes(k) && running) return alert("This session is running a turn.");
       if (k === "pin") await sessAct(id, "pin", { pinned: !s.pinned });
@@ -1122,6 +1124,20 @@ function showOpenSub(row, btn) {
   };
   menuEl.addEventListener("click", (e) => { const mi = e.target.closest(".mi"); if (mi) run(mi.dataset.k); });
   menuEl._subRun = run;
+}
+function showStepsSub(row, btn) {
+  const id = row.dataset.id, own = stepsBySid[id] ?? "";
+  menuEl = document.createElement("div");
+  menuEl.className = "menu";
+  menuEl.innerHTML = [["", `App default (${STEP_MODES[stepsDefault]})`], ...Object.entries(STEP_MODES)]
+    .map(([k, l], i) => `<div class="mi${k === own ? " sel" : ""}" data-k="${k}"><span>${l}</span><kbd>${i + 1}</kbd></div>`).join("");
+  document.body.append(menuEl);
+  placeMenu(btn);
+  menuEl.addEventListener("click", (e) => {
+    const mi = e.target.closest(".mi");
+    if (mi) { closeMenu(); setSessionSteps(id, mi.dataset.k); }
+  });
+  menuEl._digits = true;
 }
 function continueTargetOff(env, cwd) {
   return env !== "claude" && state.backends?.[env]?.available === false;
@@ -1268,9 +1284,10 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") return closeMenu();
   const k = e.key.toLowerCase();
   if (menuEl._subRun) { const m = { 1: "window", 2: "code", 3: "files", 4: "terminal" }[k]; if (m) menuEl._subRun(m); return; }
+  if (menuEl._digits) { menuEl.querySelectorAll(".mi")[+k - 1]?.click(); return; }
   if (menuEl._contRun) { if (k === "1" || k === "2") { e.preventDefault(); menuEl._contRun(k); } return; }
   if (!menuEl._run) return; // the Nest under picker: letters belong to its search box
-  const m = (menuEl._acp ? { s: "select", d: "delete", c: "continue" } : { p: "pin", r: "rename", f: "fork", s: "select", a: "archive", d: "delete", c: "continue", n: "nest", ...(menuEl.querySelector('[data-k="top"]') && { t: "top" }) })[k];
+  const m = (menuEl._acp ? { s: "select", d: "delete", c: "continue", v: "steps" } : { p: "pin", r: "rename", f: "fork", s: "select", a: "archive", d: "delete", c: "continue", n: "nest", v: "steps", ...(menuEl.querySelector('[data-k="top"]') && { t: "top" }) })[k];
   if (m) { e.preventDefault(); menuEl._run(m); }
 });
 $("newBtn").addEventListener("click", () => { closeNav(); newSession(freshCwd()); });

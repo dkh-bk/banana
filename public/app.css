@@ -143,7 +143,7 @@ button, select { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .think.live summary, .tool.running pre.out,
-  .wrap.busy:not(:has(> .think.live, > .tool.running, > .perm, > .text:last-child))::after {
+  .wrap.busy:not(:has(> .steps.working:not([hidden]), > .steps:last-child:not(.flat, [hidden]), > .perm, > .text:last-child))::after {
     background: none !important; color: var(--accent) !important;
   }
 }
@@ -479,14 +479,33 @@ body.hasterm .code .run { display: inline-block; }
 .think div { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 6px; font-style: italic; line-height: 1.55; }
 .think[open] > div, .tool[open] > pre { animation: detailIn .16s var(--ease); }
 .think.live summary, .tool.running pre.out,
-.wrap.busy:not(:has(> .think.live, > .tool.running, > .perm, > .text:last-child))::after {
+.wrap.busy:not(:has(> .steps.working:not([hidden]), > .steps:last-child:not(.flat, [hidden]), > .perm, > .text:last-child))::after {
   background: linear-gradient(90deg, var(--muted) 0%, var(--accent) 50%, var(--muted) 100%);
   background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
   animation: shimmer 1.8s linear infinite;
 }
-.wrap.busy:not(:has(> .think.live, > .tool.running, > .perm, > .text:last-child))::after {
+.wrap.busy:not(:has(> .steps.working:not([hidden]), > .steps:last-child:not(.flat, [hidden]), > .perm, > .text:last-child))::after {
   content: "Thinking…"; font-size: var(--fs-ui); font-weight: 500; align-self: flex-start; padding: 2px 4px;
 }
+/* a run of agent steps: one row, or the bare steps when .flat */
+.steps { min-width: 0; max-width: 100%; }
+.steps[hidden], .steps-h[hidden], .steps-b:empty { display: none; }
+.steps-b { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.steps:not(.flat) > .steps-b { padding-top: 6px; }
+.steps-h { display: flex; align-items: center; gap: 8px; width: calc(100% + 20px); min-height: 36px; margin: 0 -10px; padding: 4px 10px; border: 0; border-radius: var(--r-lg);
+  background: none; color: var(--muted); font-size: var(--fs-ui); text-align: left; cursor: pointer; }
+.steps-h:hover { background: var(--hover); }
+.steps-h:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.steps-h .ic { width: 14px; height: 14px; transition: transform .15s var(--ease); }
+.steps-h[aria-expanded="true"] .ic { transform: rotate(90deg); }
+.steps-h .st { flex: none; font-weight: 600; color: var(--text); }
+.steps-h .now, .steps-h .sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.steps-h .bad { flex: none; font-weight: 600; color: var(--bad); }
+.steps-h .on, .steps-h .now { display: none; }
+:is(.steps.working, .wrap.busy > .steps:last-child) > .steps-h :is(.on, .now) { display: inline; }
+:is(.steps.working, .wrap.busy > .steps:last-child) > .steps-h :is(.off, .sum) { display: none; }
+:is(.steps.working, .wrap.busy > .steps:last-child) > .steps-h .on { animation: pulse 1.6s ease-in-out infinite; }
+@media (pointer: coarse) { .steps-h { min-height: 44px; } }
 .tool { position: relative; min-width: 0; max-width: 100%; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); overflow: visible;
   transition: border-color .16s var(--ease), box-shadow .16s var(--ease); }
 .tool:hover { border-color: color-mix(in srgb, var(--banana) 35%, var(--line)); box-shadow: 0 4px 14px rgba(0, 0, 0, .07); }

@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import { expandedSteps } from "./expanded-steps.js";
+
+test.use(expandedSteps);
 
 const REPO = basename(process.cwd());
 const SANDBOX = join(import.meta.dirname, "..", "e2e-sandbox");
@@ -159,7 +162,7 @@ test.describe("Side chat UI", () => {
     await page.locator("#sPrompt").fill("Use the Read tool on package.json and reply with its name field.");
     await page.locator("#sPrompt").press("Enter");
     await expect(page.locator("#sidechat .tool").last()).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator("#sidechat .sc-log")).toContainText("claude-sdk-app", { timeout: 60_000 });
+    await expect(page.locator("#sidechat .sc-log")).toContainText("banana", { timeout: 60_000 });
   });
 
   test("Ctrl+; toggles the pane", async ({ page }) => {

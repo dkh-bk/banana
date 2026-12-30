@@ -160,7 +160,7 @@ function onEvent(m) {
       runs.delete(sid);
       queued.delete(sid);
       for (const [id, s] of perms) if (s === sid) perms.delete(id);
-      if (here) { wrap.querySelectorAll(".tool.running").forEach((d) => setToolResult(d.dataset.id, "(no result)", true)); refreshFiles(); if (typeof syncBranch === "function") syncBranch(true); if (typeof renderNext === "function") renderNext(); }
+      if (here) { endSteps(wrap, "(no result)"); refreshFiles(); if (typeof syncBranch === "function") syncBranch(true); if (typeof renderNext === "function") renderNext(); }
       else if (!aux) { unread.add(sid); saveUnread(); }
       if (!aux && !syncing && typeof noteMainIdle === "function") noteMainIdle(sid);
       if (aux) return render();

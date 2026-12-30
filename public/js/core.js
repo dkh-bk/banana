@@ -258,7 +258,12 @@ const getJson = async (url, opts) => {
 };
 let renderTarget = wrap;
 let renderIdx = null; // history index of the message being replayed: tags its prompt bubble so review cards can sit next to it
-let openToolMap = null;
+let openToolMap = null; // tool id -> step, while a history page is replayed
+function htmlEl(html) {
+  const t = document.createElement("template");
+  t.innerHTML = html.trim();
+  return t.content.firstElementChild;
+}
 function add(html) {
   if (renderTarget === wrap) wrap.querySelector(".empty")?.remove();
   renderTarget.insertAdjacentHTML("beforeend", html.trim());
@@ -360,12 +365,26 @@ $("fileInput").addEventListener("change", (e) => { addFiles(e.target.files); e.t
 }
 // Thinking streams into an open block, then folds up once the answer or a tool starts (like the Claude app).
 function addThinking(t, fresh) {
-  const last = renderTarget.lastElementChild;
-  if (!fresh && last?.classList.contains("live")) last.lastElementChild.textContent += t;
-  else add(`<details class="think${fresh ? "" : " live"}"${fresh ? "" : " open"}><summary>💭 Thinking</summary><div></div></details>`).lastElementChild.textContent = t;
+  const last = lastSteps()?._steps.at(-1);
+  if (fresh || !last?.think || !last.running) return addStep({ think: true, text: t, running: !fresh });
+  last.text += t;
+  if (last.el) last.el.lastElementChild.textContent += t;
   if (!state.opening) scroll();
 }
-const foldThinking = () => renderTarget.querySelectorAll(".think.live").forEach((d) => { d.classList.remove("live"); d.open = false; });
+function thinkRow(s) {
+  const d = htmlEl(`<details class="think${s.running ? " live" : ""}"${s.running ? " open" : ""}><summary>💭 Thinking</summary><div></div></details>`);
+  d.lastElementChild.textContent = s.text;
+  return d;
+}
+function foldThinking() {
+  for (const g of renderTarget.querySelectorAll(".steps")) {
+    const s = g._steps.at(-1);
+    if (!s.think || !s.running) continue;
+    s.running = false;
+    if (s.el) { s.el.classList.remove("live"); s.el.open = false; }
+    touchSteps(g);
+  }
+}
 const PATH_EXTS = new Set([
   "php", "phtml", "js", "mjs", "cjs", "ts", "tsx", "jsx", "css", "scss", "less",
   "json", "xml", "md", "html", "yml", "yaml", "sh", "py", "go", "rs", "toml",
@@ -589,6 +608,7 @@ function md(src, top = false, rawHtml = null) {
 let mdPending = new Set();
 let mdNotBefore = 0; // a render redoes the whole reply, so a long one waits 4x its cost before the next
 function flushMarkdown(skipScroll = false) {
+  flushSteps();
   if (!mdPending.size) return;
   const t0 = performance.now();
   const batch = mdPending;
@@ -817,6 +837,10 @@ function toolDiffBadges(name, input) {
 function addTool(id, name, input, kind) {
   // client-draft mod (~/.claude/mods): its card only renders in Claude Code, so show it as our draft card.
   if (/__show_draft$/.test(name) && typeof input?.markdown === "string") return add(draftHTML(input.markdown, input.title || "Draft"));
+  addStep({ id, name, input, kind, running: true });
+}
+function toolRow(s) {
+  const { name, input, kind } = s;
   const { label, arg, filePath } = formatTool(name, input, kind);
   const body = inputBody(name, input, kind, arg);
   const meta = toolMeta(name, kind);
@@ -824,18 +848,30 @@ function addTool(id, name, input, kind) {
   const open = name === "ExitPlanMode" && !!body;
   const argAttr = filePath ? ` data-file="${esc(filePath)}" title="Open in Files"` : (arg ? ` title="${esc(arg)}"` : "");
   const bodyHtml = body ? `<pre${body.cls ? ` class="${body.cls}"` : ""}>${body.html}</pre>` : "";
-  const row = add(`<details class="tool running" data-id="${esc(id)}"${open ? " open" : ""}>
+  const row = htmlEl(`<details class="tool" data-id="${esc(s.id)}"${open ? " open" : ""}>
     <summary><span class="tool-ic is-${meta.cls}" aria-hidden="true">${icon(meta.icon, 14)}</span><span class="name">${esc(label)}</span><span class="arg mono"${argAttr}>${esc(arg)}</span>${badges}</summary>
-    ${bodyHtml}<pre class="out">running…</pre></details>`);
-  if (openToolMap && id) openToolMap.set(id, row);
-  if (badges && typeof odometer === "function") odometer(row);
+    ${bodyHtml}<pre class="out"></pre></details>`);
+  if (s.running && !state.opening) {
+    row.classList.add("enter");
+    if (badges && typeof odometer === "function") odometer(row);
+  }
+  s.el = row;
+  syncToolRow(s);
+  return row;
+}
+function syncToolRow(s) {
+  s.el.classList.toggle("running", s.running);
+  s.el.classList.toggle("denied", !!s.isError);
+  s.el.querySelector(".out").textContent = s.result ?? "running…";
 }
 function setToolResult(id, content, isError) {
-  const d = openToolMap?.get(id) ?? renderTarget.querySelector(`.tool[data-id="${CSS.escape(id)}"]`);
-  if (!d) return;
-  d.classList.remove("running");
-  d.classList.toggle("denied", !!isError);
-  d.querySelector(".out").textContent = trunc(content) || "(no output)";
+  const s = findStep(id);
+  if (!s) return;
+  s.running = false;
+  s.isError = !!isError;
+  s.result = trunc(content) || "(no output)";
+  if (s.el) syncToolRow(s);
+  touchSteps(s.group);
 }
 const toText = (c) => (typeof c === "string" ? c : Array.isArray(c) ? c.map((b) => (b.type === "text" ? b.text : `[${b.type}]`)).join("\n") : "");
 
@@ -1023,7 +1059,7 @@ function render() {
   $("send").classList.toggle("stop", stopping);
   wrap.classList.toggle("busy", busy());
   const sid = state.sessionId;
-  const stale = () => state.followLastAt != null && Date.now() - state.followLastAt > 900000 && !wrap.querySelector(".tool.running");
+  const stale = () => state.followLastAt != null && Date.now() - state.followLastAt > 900000 && !wrap.querySelector(".steps.working");
   const ex = sid && !runs.has(sid) ? ext.get(sid) : null;
   $("send").disabled = extOpen() || goBlocked || (rv && !hasInput);
   const note = $("extNote");

@@ -176,7 +176,7 @@ function onSideEvent(e) {
       return;
     case "idle":
       tab.busy = false;
-      withSideTarget(tab, () => tab.el.querySelectorAll(".tool.running").forEach((d) => setToolResult(d.dataset.id, "(no result)", true)));
+      endSteps(tab.el, "(no result)");
       renderSide();
       return;
     case "queue": case "context": case "suggestion": return;
