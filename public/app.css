@@ -1843,7 +1843,6 @@ details.sysnote { display: block; }
 .rv-chips { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .rv-chip { font-size: var(--fs-xs); border-radius: var(--r-pill); padding: 2px 8px; display: inline-flex; align-items: center; gap: 5px;
   border: 1px solid var(--line); background: var(--hover); color: var(--text); cursor: pointer; font-family: inherit; }
-.rv-chip.full, .rv .rh .ro.full { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
 .rv-chip.off { background: transparent; color: var(--muted); text-decoration: line-through; }
 .atpop .rv-head { padding-bottom: 2px; }
 .atpop .item.rv { display: grid; grid-template-columns: auto 1fr auto auto; gap: 10px; align-items: center; }
@@ -1863,7 +1862,7 @@ details.sysnote { display: block; }
 .rv .rh b { color: var(--text); font-weight: 600; }
 .rv .rh::after { content: "\25BE"; font-size: var(--fs-xs); color: var(--muted); }
 .rv.collapsed .rh::after { content: "\25B8"; }
-.rv .rh .ro, .mr-role { font-size: var(--fs-xs); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 6px; font-weight: 400; color: var(--muted); }
+.mr-role { font-size: var(--fs-xs); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 0 6px; font-weight: 400; color: var(--muted); }
 .rv .rh .t { font-size: var(--fs-xs); }
 .rv .rh .g { flex: 1; }
 .rv .rh .rv-st { font-size: var(--fs-xs); color: var(--muted); }

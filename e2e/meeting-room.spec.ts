@@ -40,9 +40,9 @@ test.describe("meeting turns (Task 1)", () => {
     await expect(page.locator("#wrap > .who").first()).toContainText("Monkey");
     await review(request, host, "first look");
     const card = page.locator(".rv");
-    await expect(card.locator(".mr-sys")).toContainText("You asked agy to review");
+    await expect(card.locator(".mr-sys")).toContainText(/You asked agy(?! again)/);
     await expect(card.locator(".user.ask")).toContainText("@agy first look");
-    await expect(card.locator(".rh")).toContainText("reviewer · notes only");
+    await expect(card.locator(".rh")).not.toContainText("notes only");
     await expect(page.locator("#wrap > .who").first()).toContainText("host");
     await expect(page.locator("#wrap > .who").first()).not.toContainText("Monkey");
   });
@@ -62,7 +62,7 @@ test.describe("meeting turns (Task 1)", () => {
     await expect.poll(async () => (await (await request.get(`/review/context?host=${encodeURIComponent(host)}&reviewer=agy&cwd=${encodeURIComponent(WORK)}`)).json()).newMessages, { timeout: 15_000 }).toBe(2);
     await openHost(page, host);
     await expect(page.locator(".rv")).toHaveCount(2);
-    await expect(page.locator(".rv").nth(0).locator(".mr-sys")).toContainText("You asked agy to review");
+    await expect(page.locator(".rv").nth(0).locator(".mr-sys")).toContainText(/You asked agy(?! again)/);
     await expect(page.locator(".rv").nth(1).locator(".mr-sys")).toContainText("You asked agy again");
     await expect(page.locator(".rv + .user")).toContainText("next host prompt");
   });
@@ -145,6 +145,7 @@ test.describe("notes pane (Task 3)", () => {
     await openHost(page, host);
     await openNotesFor(page, "agy");
     await expect(page.locator("#notes")).toContainText("+2 new messages");
+    await expect(page.locator("#notes")).not.toContainText(/reviewer|write only|notes only/i);
     const sent = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/review");
     await page.locator("#nPrompt").fill("pane follow up");
     await page.locator("#nSend").click();

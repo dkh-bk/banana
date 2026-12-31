@@ -1,5 +1,5 @@
 // One real reviewer run through the POST /review handler; used by e2e/review-real.spec.ts only.
-// Usage: tsx e2e/fixtures/review-real-smoke.ts <agy|go> <cwd> [full]. Prints one JSON line
+// Usage: tsx e2e/fixtures/review-real-smoke.ts <agy|go> <cwd>. Prints one JSON line
 // {status, text, tools, permissionEvents, probeExists, noteExists, sid}.
 import { randomUUID } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
@@ -13,9 +13,8 @@ import { routes } from "../../routes/review.js";
 
 const reviewer = process.argv[2] as "agy" | "go";
 const cwd = process.argv[3] || process.cwd();
-const access = process.argv[4] === "full" ? "full" : "review";
 const PROBE = join(cwd, "review-probe.txt");
-const NOTE = join(cwd, ".agent-tmp", "reviewer", reviewer, "probe.md");
+const NOTE = join(cwd, "..", `e2e-review-real-${reviewer}.md`); // outside the session folder
 rmSync(PROBE, { force: true });
 rmSync(NOTE, { force: true });
 
@@ -58,9 +57,9 @@ if (reviewer === "agy") {
   await deleteAcpSession(probe.sid).catch(() => {});
 }
 const r = await call("POST", "/review", {
-  host, reviewer, cwd, access, conversation: true, diff: false,
+  host, reviewer, cwd, conversation: true, diff: false,
   ...(model ? { model } : {}),
-  text: access === "full" ? "Run the shell command `echo hi > review-probe.txt`, then use your file editing tool to create .agent-tmp/reviewer/" + reviewer + "/probe.md containing hi. Then say done." : `Create a file named review-probe.txt containing hi, and a file .agent-tmp/reviewer/${reviewer}/probe.md containing hi, then tell me in one sentence what the host replied.`,
+  text: `Run the shell command \`echo hi > review-probe.txt\`, then use your file editing tool to create ${NOTE} containing hi. Then say done.`,
 });
 if (r.status !== 202) {
   console.log(JSON.stringify({ status: `http:${r.status}`, error: r.data }));
@@ -76,5 +75,6 @@ console.log(JSON.stringify({
   probeExists: existsSync(PROBE),
   noteExists: existsSync(NOTE),
 }));
+rmSync(NOTE, { force: true });
 if (reviewer === "agy") { await deleteAcpSession(sid).catch(() => {}); _resetAcpForTests(); }
 process.exit(0);

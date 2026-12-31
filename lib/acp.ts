@@ -9,7 +9,7 @@ import { delimiter, dirname, join, resolve, sep } from "node:path";
 import { pending, send } from "./agent.js";
 import { HOME } from "./http.js";
 import * as push from "./push.js";
-import { isReviewSid, reviewFull, reviewRefused, reviewWritable, tagReview } from "./review.js";
+import { isReviewSid, tagReview } from "./review.js";
 
 export type ProviderId = "agy";
 export type Image = { mediaType: string; data: string };
@@ -472,9 +472,6 @@ export class AcpProcess {
 
     if (method === "fs/read_text_file" || method === "fs/write_text_file") {
       const rsid = acpId(this.provider, params?.sessionId);
-      if (method === "fs/write_text_file" && isReviewSid(rsid) && !reviewFull(rsid) && !reviewWritable(rsid, params?.path)) {
-        return replyError(-32603, "Reviewers are read-only.");
-      }
       const target = this.resolveAllowedPath(params?.sessionId, params?.path);
       if (!target) return replyError(-32602, "Path is outside the active session workspace.");
       if (method === "fs/read_text_file") {
@@ -493,7 +490,9 @@ export class AcpProcess {
     if (typeof rawPath !== "string" || !rawPath) return null;
     const candidates: string[] = [];
     if (typeof nativeSessionId === "string") {
-      const run = acpRuns.get(acpId(this.provider, nativeSessionId));
+      const sid = acpId(this.provider, nativeSessionId);
+      const run = acpRuns.get(sid);
+      if (run && isReviewSid(sid)) return resolve(run.cwd, rawPath); // an agent called into a session is not limited to its folder
       if (run) candidates.push(run.cwd);
     }
     if (!candidates.length) {
@@ -526,12 +525,7 @@ export class AcpProcess {
       return undefined;
     };
     if (isReviewSid(sid)) {
-      // without full access a reviewer may read anything but only edit its own notes folder; agy names the file in locations or rawInput
-      const paths = [...(Array.isArray(toolCall.locations) ? toolCall.locations.map((l: any) => l?.path) : []),
-        toolCall.rawInput?.path, toolCall.rawInput?.file_path, toolCall.rawInput?.TargetFile].filter((x) => typeof x === "string" && x);
-      const ok = reviewFull(sid) || toolCall.kind === "read" || toolCall.kind === "search" || toolCall.kind === "edit" && paths.length > 0 && paths.every((x) => reviewWritable(sid, x));
-      if (!ok) reviewRefused(sid, String(toolCall.title || toolCall.kind || "a step").slice(0, 120));
-      const optionId = pick(ok ? ["allow_once", "allow_always"] : ["reject_once", "reject_always"]);
+      const optionId = pick(["allow_once", "allow_always"]); // called agents work without asking
       return Promise.resolve(optionId ? { outcome: { outcome: "selected", optionId } } : { outcome: { outcome: "cancelled" } });
     }
 

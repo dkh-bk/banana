@@ -1,10 +1,10 @@
-// Review ("meeting") store and helpers: a reviewer's answer kept per host, the context file the reviewer reads,
+// Meeting store and helpers: the answers of agents called into a host session (a "review" in the code), the context file they read,
 // and the folder git diff. Must not import agent.ts or acp.ts (they import this module).
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join, resolve, sep } from "node:path";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import type { Item } from "./handoff.js";
 
@@ -25,21 +25,9 @@ export type Review = {
   startedAt: number;
   endedAt?: number;
   upto: number; // host message count covered
-  full?: true; // asked with full access: may edit the project and run commands
 };
 
-export const reviewRuns = new Map<string, { host: string; id: string; reviewer: ReviewerEnv; cwd: string; full?: boolean; refused?: { step: string; at: number } }>(); // reviewer sid -> review; refused: the last step not allowed, and how much of the answer was there
-
-// Without full access, the one place a reviewer may write: its own notes folder, only .md and .html (revised plans, mockups).
-export const reviewerDir = (reviewer: ReviewerEnv) => join(".agent-tmp", "reviewer", reviewer);
-export function reviewWritable(sid: string, path: unknown): boolean {
-  const run = reviewRuns.get(sid);
-  if (!run || typeof path !== "string" || !path) return false;
-  // shortcut: lexical check only, a symlink inside the folder could point out; reviewers have no shell to make one
-  const base = resolve(run.cwd, reviewerDir(run.reviewer));
-  const target = resolve(run.cwd, path);
-  return target.startsWith(base + sep) && /\.(md|html)$/i.test(target);
-}
+export const reviewRuns = new Map<string, { host: string; id: string; reviewer: ReviewerEnv; cwd: string }>(); // reviewer sid -> review
 
 const byId = new Map<string, Review>();
 const byHost = new Map<string, Review[]>();
@@ -62,8 +50,6 @@ export function reviewAnchor(raw: any[], toItems: (raw: any[]) => Item[], upto: 
 export function isReviewSid(sid: string): boolean {
   return reviewRuns.has(sid);
 }
-// Read on every tool call: the next ask to the same agent may have another access.
-export const reviewFull = (sid: string): boolean => reviewRuns.get(sid)?.full === true;
 
 function persist(host: string): Promise<void> {
   const prev = writes.get(host) ?? Promise.resolve();
@@ -140,11 +126,6 @@ function toolArg(input: unknown): string {
   return "";
 }
 
-export function reviewRefused(sid: string, step: string): void {
-  const run = reviewRuns.get(sid);
-  if (run) run.refused = { step, at: byId.get(run.id)?.text.length ?? 0 };
-}
-
 // Adds { review: id, host } to the event and folds it into the stored Review.
 export function tagReview(sid: string, e: { type?: string; [k: string]: unknown }): object {
   const run = reviewRuns.get(sid);
@@ -153,10 +134,9 @@ export function tagReview(sid: string, e: { type?: string; [k: string]: unknown 
   const tag = { review: run.id, host: run.host };
   const r = byId.get(run.id);
   if (!r || r.status !== "running") return { ...e, ...tag };
-  // agy ends its turn as a success when a step is refused: nothing said since then means there is no answer
-  if (e.type === "result" && e.subtype === "success" && !e.interrupted && !r.text.slice(run.refused?.at ?? 0).trim()) {
-    const why = run.refused ? `: review only does not allow "${run.refused.step}". Ask again with Full access to allow it.` : ". Ask again.";
-    e = { type: "error", message: `Stopped without an answer${why}` };
+  // agy can end its turn as a success with nothing said: there is no answer
+  if (e.type === "result" && e.subtype === "success" && !e.interrupted && !r.text.trim()) {
+    e = { type: "error", message: "Stopped without an answer. Ask again." };
   }
   let dirty = false;
   if (e.type === "text" && typeof e.text === "string") {
@@ -246,7 +226,7 @@ export async function reviewFile(o: { cwd: string; host: string; hostLabel: stri
   const items = sliceFrom(o.items, o.from);
   const count = items.filter((i) => "role" in i).length;
   const out = [
-    `# Review context: ${o.hostLabel} session ${o.host}`,
+    `# Session context: ${o.hostLabel} session ${o.host}`,
     `Folder: ${o.cwd}`,
     `Exported: ${stamp(new Date())} · ${count} messages${o.from ? ` (from message ${o.from + 1})` : ""}`,
   ];
@@ -280,15 +260,11 @@ export async function reviewFile(o: { cwd: string; host: string; hostLabel: stri
   return file;
 }
 
-export function reviewPrompt(o: { file: string; ask: string; hostLabel: string; followUp: boolean; reviewer: ReviewerEnv; full?: boolean }): string {
-  if (o.full) {
-    const intro = o.followUp
-      ? `You have full access for this request. Read \`${o.file}\` again: it holds the new messages since your last turn and the current git diff.`
-      : `You are helping in another agent's session (${o.hostLabel}), with full access. Read \`${o.file}\`: it holds the conversation so far and the current git diff.`;
-    // agy runs commands in a read-only sandbox until it asks to leave it; the app grants that ask
-    const sandbox = o.reviewer === "agy" ? " Your command sandbox is read-only: run a command that writes with BypassSandbox set to true, it is approved automatically." : "";
-    return `${intro} You may edit files and run commands in this folder.${sandbox} Keep changes that are already there. Do not commit, push, deploy or change anything outside this folder unless the request asks for it. End with the files you changed and what you checked. The request: ${o.ask}`;
-  }
-  if (o.followUp) return `This request is review only: do not edit the project's files or run commands that change anything; you may write .md or .html files only under \`${reviewerDir(o.reviewer)}/\`. Read \`${o.file}\` again: it holds the new messages since your last review and the current git diff. Then answer: ${o.ask}`;
-  return `You are reviewing another agent's work (${o.hostLabel}). Do not edit the project's files or run commands that change anything. You may write .md or .html files only under \`${reviewerDir(o.reviewer)}/\` (for example a revised copy of a plan or mockup); say which files you wrote. Read \`${o.file}\`: it holds the conversation so far and the current git diff. Then answer: ${o.ask}`;
+export function reviewPrompt(o: { file: string; ask: string; hostLabel: string; followUp: boolean; reviewer: ReviewerEnv }): string {
+  const intro = o.followUp
+    ? `Read \`${o.file}\` again: it holds the new messages since your last turn and the current git diff.`
+    : `You are called into another agent's session (${o.hostLabel}) to do what the user asks. Read \`${o.file}\`: it holds the conversation so far and the current git diff.`;
+  // agy runs commands in a read-only sandbox until it asks to leave it; the app grants that ask
+  const sandbox = o.reviewer === "agy" ? " Your command sandbox is read-only: run a command that writes with BypassSandbox set to true, it is approved automatically." : "";
+  return `${intro} You have full access: edit files and run commands as the request needs, every step is approved automatically.${sandbox} If the request is only a question or an opinion, answer it without changing files. Other agents may be working in this folder: keep changes that are already there. Do not commit, push, deploy or change anything outside this folder unless the request asks for it. If you changed files, end with which ones and what you checked. The request: ${o.ask}`;
 }

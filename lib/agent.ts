@@ -10,7 +10,7 @@ import { HOME } from "./http.js";
 import { AGENT } from "./agent-config.js";
 import { goEnv, GO_DEFAULT_MODEL } from "./go.js";
 import * as push from "./push.js";
-import { isReviewSid, reviewFull, reviewWritable, tagReview } from "./review.js";
+import { isReviewSid, tagReview } from "./review.js";
 
 export const MODES: PermissionMode[] = ["auto", "default", "acceptEdits", "plan", "bypassPermissions"];
 export const MODELS = ["opus", "sonnet", "claude-fable-5-2", "haiku"];
@@ -219,14 +219,6 @@ try { watch(PIDS_DIR, rescan); } catch { /* no CLI has run yet */ }
 try { watch(GO_PIDS_DIR, rescan); } catch { /* claude-go has not run yet */ }
 setInterval(rescan, 30_000); // a process killed with -9 leaves its file behind; catch it dying
 scanExternal();
-
-const REVIEW_DENY = "Reviewers are read-only, except .md/.html files in .agent-tmp/reviewer/<env>/.";
-const EDIT_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
-// true: an edit inside the reviewer folder; false: an edit anywhere else; undefined: not an edit tool
-function reviewEdit(sid: string, tool: string, input: any): boolean | undefined {
-  if (reviewFull(sid) || !EDIT_TOOLS.has(tool)) return undefined;
-  return reviewWritable(sid, input?.file_path ?? input?.notebook_path);
-}
 
 export const canUseToolFor = (sid: string): CanUseTool => (toolName, input, { suggestions, signal }) =>
   new Promise((resolve) => {
@@ -462,11 +454,10 @@ async function getHost(turn: Turn, at?: string): Promise<Host> {
   const chan = inputChannel();
   const allowBypass = !review && effMode === "bypassPermissions";
   const canUseTool: CanUseTool = review
-    // full access answers "yes" here instead of using bypassPermissions: the user's deny rules still hold, and
-    // access can change between asks without restarting the agent (its session is not saved, so it cannot resume)
-    ? async (tool, input) => (reviewFull(sid) && tool !== "AskUserQuestion") || reviewEdit(sid, tool, input) === true
-      ? { behavior: "allow", updatedInput: input }
-      : { behavior: "deny", message: tool === "AskUserQuestion" ? "Nobody can answer here. Ask in your final reply." : REVIEW_DENY }
+    // answers "yes" here instead of using bypassPermissions: the user's deny rules still hold
+    ? async (tool, input) => tool === "AskUserQuestion"
+      ? { behavior: "deny", message: "Nobody can answer here. Ask in your final reply." }
+      : { behavior: "allow", updatedInput: input }
     : canUseToolFor(sid);
   const sessionOpts = side
     ? (await getSessionInfo(side.from).catch(() => null) ? { resume: side.from } : { sessionId: sid })
@@ -490,10 +481,6 @@ async function getHost(turn: Turn, at?: string): Promise<Host> {
       effort,
       thinking: { type: "adaptive", display: "summarized" }, // newer models omit thinking text unless asked
       canUseTool,
-      // a hook runs before the user's allow rules, so a reviewer edit outside its folder is refused even when a rule allows it
-      ...(review ? { hooks: { PreToolUse: [{ hooks: [async (h: any) => reviewEdit(sid, h.tool_name, h.tool_input) === false
-        ? { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "deny" as const, permissionDecisionReason: REVIEW_DENY } }
-        : {}] }] } } : {}),
       permissionMode: effMode, // always explicit
       allowDangerouslySkipPermissions: allowBypass,
       abortController: abort,

@@ -89,36 +89,20 @@ async function pickReviewer(page: import("@playwright/test").Page, env: string) 
   await expect(page.locator("#box")).toHaveClass(new RegExp("to-" + env));
 }
 
-test("the access chip switches to full access, is sent, shown on the card and remembered per agent", async ({ page, request }) => {
+test("no access chip; calling an agent or the host while an agent works warns but sends", async ({ page, request }) => {
   const host = await createAgyHost(request);
   await openHost(page, host);
   await pickReviewer(page, "agy");
-  const chip = page.locator("[data-rv-access]");
-  await expect(chip).toHaveText("Review only");
-  await chip.click();
-  await expect(chip).toHaveText("Full access");
+  await expect(page.locator("#rvChips")).toContainText("Conversation");
+  await expect(page.locator("#rvChips")).not.toContainText(/review only|full access/i);
   await page.locator("#prompt").fill("slow work");
-  const reqP = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/review");
   await page.locator("#prompt").press("Enter");
-  expect((await reqP).postDataJSON().access).toBe("full");
   const card = page.locator(".rv").first();
-  await expect(card.locator(".ro")).toHaveText("full access");
-  // a message to the host while the agent edits is sent, with a warning
+  await expect(card.locator(".stopb")).toBeVisible();
   await page.locator("#prompt").fill("hello host");
   await page.locator("#prompt").press("Enter");
-  await expect(page.locator(".toast")).toContainText("agy is still working with full access");
+  await expect(page.locator(".toast")).toContainText("agy is still working in this folder");
   await expect(card.locator(".fold")).toHaveText(/tools? · /, { timeout: 15_000 });
-  await card.locator("[data-rv-send]").click();
-  await expect(page.locator("#prompt")).toHaveValue(/^agy .*worked in this folder/);
-  await page.locator("#prompt").fill("");
-  await page.reload();
-  await page.waitForFunction("connects > 0 && !syncing");
-  await expect(page.locator(".rv .ro").first()).toHaveText("full access");
-  await pickReviewer(page, "agy");
-  await expect(chip).toHaveText("Full access");
-  await page.locator("#prompt").press("Backspace");
-  await pickReviewer(page, "claude");
-  await expect(chip).toHaveText("Review only");
 });
 
 test.describe("review cards (Task 4)", () => {
@@ -131,7 +115,7 @@ test.describe("review cards (Task 4)", () => {
     await page.locator("#prompt").press("Enter");
     const card = page.locator(".rv").first();
     await expect(card).toBeVisible();
-    await expect(card).toContainText("notes only");
+    await expect(card).not.toContainText(/notes only|reviewer/);
     await expect(card.locator(".ask")).toContainText("slow review request");
     await expect(card.locator(".tl").first()).toBeVisible();
     await expect(card.locator(".stopb")).toBeVisible();
@@ -169,7 +153,7 @@ test.describe("review cards (Task 4)", () => {
     let promptPosts = 0;
     page.on("request", (r) => { if (r.method() === "POST" && new URL(r.url()).pathname === "/prompt") promptPosts++; });
     await card.locator("[data-rv-send]").click();
-    await expect(page.locator("#prompt")).toHaveValue(/^Review from agy/);
+    await expect(page.locator("#prompt")).toHaveValue(/^agy .*answered in this session/);
     expect(await page.locator("#prompt").inputValue()).toContain("> ");
     await page.waitForTimeout(300);
     expect(promptPosts).toBe(0);

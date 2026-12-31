@@ -1,4 +1,4 @@
-// Reviewers ("meeting"): call another agent (notes only in .agent-tmp/reviewer/<env>/, or full access when asked) on a host session, read its context counts, list/stop reviews.
+// Meeting: call another agent into a host session with full access (a "review" in the code), read its context counts, list/stop reviews.
 import { randomUUID } from "node:crypto";
 import { getSessionMessages, getSessionInfo } from "@anthropic-ai/claude-agent-sdk";
 import { UUID, json, readJson, safeDir, cwdFromFile, type Route } from "../lib/http.js";
@@ -20,8 +20,8 @@ import {
 } from "../lib/review.js";
 
 const ACP_TOKEN = /^[A-Za-z0-9._\/:-]{1,100}$/;
-const WAIT_PERM = "The host is waiting for a permission answer. Answer it first, then call a reviewer.";
-const NO_MSG = "This session has no messages yet: start with the host, then call a reviewer.";
+const WAIT_PERM = "The host is waiting for a permission answer. Answer it first, then call an agent.";
+const NO_MSG = "This session has no messages yet: start with the host, then call an agent.";
 const ENV_LABEL: Record<ReviewerEnv, string> = { claude: "Claude", agy: "Antigravity (agy)", go: "claude-go" };
 
 const unavailable = (label: string) => `${label} is not available (agent exited). Nothing was sent.`;
@@ -127,10 +127,8 @@ export const routes: Route[] = [
   } },
   { method: "POST", match: "/review", handle: async (req, res, url) => {
     const body = await readJson(req);
-    const { host, reviewer, text, model, cwd: rawCwd, conversation, diff: wantDiff, access } = body ?? {};
+    const { host, reviewer, text, model, cwd: rawCwd, conversation, diff: wantDiff } = body ?? {};
     if (reviewer !== "claude" && reviewer !== "agy" && reviewer !== "go") return json(res, 400, { error: "Bad reviewer." });
-    if (access !== undefined && access !== "review" && access !== "full") return json(res, 400, { error: "Bad access." });
-    const full = access === "full";
     if (typeof text !== "string" || !text.trim()) return json(res, 400, { error: "Empty prompt." });
     if (typeof host !== "string" || !host) return json(res, 404, { error: "Session not found." });
     const cwdParam = typeof rawCwd === "string" && rawCwd ? rawCwd : undefined;
@@ -144,13 +142,6 @@ export const routes: Route[] = [
     const count = h.items.filter((i) => "role" in i).length;
     if (!count) return json(res, 422, { error: NO_MSG });
     if ([...pending.values()].some((p) => p.sid === host)) return json(res, 409, { error: WAIT_PERM });
-    if (full) {
-      // two agents editing one folder overwrite each other
-      if (runs.has(host) || acpRuns.has(host) || external.get(host)?.status === "busy")
-        return json(res, 409, { error: "The host is working. Wait or stop it before giving another agent full access." });
-      if ((await loadReviews(host)).some((r) => r.full && r.status === "running"))
-        return json(res, 409, { error: "Another agent is already working with full access." });
-    }
     let cwd = h.cwd;
     if (cwdParam) {
       try {
@@ -172,7 +163,7 @@ export const routes: Route[] = [
     const prior = (await loadReviews(host)).filter((r) => r.reviewer === reviewer).at(-1);
     const priorLive = !!prior && (await reviewerLive(prior.sid));
     // reviewRuns keeps every reviewer sid (for tagging and hiding); only a running review blocks a follow-up
-    if (priorLive && prior!.status === "running" && reviewRuns.has(prior!.sid)) return json(res, 409, { error: "A review is already running." });
+    if (priorLive && prior!.status === "running" && reviewRuns.has(prior!.sid)) return json(res, 409, { error: "This agent is still working. Wait or stop it first." });
     const followUp = priorLive;
     const from = followUp ? prior!.upto : 0;
     let rModel: string | undefined = typeof model === "string" && model ? model : undefined;
@@ -182,7 +173,7 @@ export const routes: Route[] = [
       if (followUp) sid = prior!.sid;
       else {
         try {
-          const created = await newAcpSession("agy", cwd, rModel, "plan");
+          const created = await newAcpSession("agy", cwd, rModel, "default");
           sid = created.sid;
           rModel = created.currentModel ?? rModel;
         } catch (err) {
@@ -204,7 +195,7 @@ export const routes: Route[] = [
     } catch (err) {
       return json(res, 500, { error: err instanceof Error ? err.message : String(err) });
     }
-    const prompt = reviewPrompt({ file, ask: text.trim(), hostLabel: h.hostLabel, followUp, reviewer: reviewer as ReviewerEnv, full });
+    const prompt = reviewPrompt({ file, ask: text.trim(), hostLabel: h.hostLabel, followUp, reviewer: reviewer as ReviewerEnv });
     const id = randomUUID();
     const review: Review = {
       id,
@@ -218,12 +209,11 @@ export const routes: Route[] = [
       status: "running",
       startedAt: Date.now(),
       upto: count,
-      ...(full ? { full } : {}),
     };
     await loadReviews(host);
     await saveReview(review);
-    reviewRuns.set(sid, { host, id, reviewer: reviewer as ReviewerEnv, cwd, full });
-    const title = `${full ? "Work" : "Review"} from ${ENV_LABEL[reviewer as ReviewerEnv]}`;
+    reviewRuns.set(sid, { host, id, reviewer: reviewer as ReviewerEnv, cwd });
+    const title = `Work from ${ENV_LABEL[reviewer as ReviewerEnv]}`;
     if (reviewer === "agy") {
       runAcpTurn({ sid, isNew: !followUp, text: prompt, images: [], title, cwd, model: rModel, mode: "default" }).catch(() => {});
     } else {
