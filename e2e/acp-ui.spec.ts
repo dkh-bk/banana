@@ -106,8 +106,7 @@ test.describe("ACP browser UI (fake agent)", () => {
 
     const sid = await page.evaluate<string>("state.sessionId");
     expect(sid).toMatch(/^agy:/);
-    await expect(page.locator("#hMode")).toContainText("agy");
-    await expect(page.locator("#hMode")).toContainText("Fake Neon");
+    await expect(page.locator("#modelBtn")).toContainText("Fake Neon");
     await expect(page.locator("#hEnv")).toHaveText("Antigravity");
     await expect.poll(() => page.locator("#hEnv img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
 
@@ -153,7 +152,7 @@ test.describe("ACP browser UI (fake agent)", () => {
     await expect(page.locator(".user").first()).toContainText("hello", { timeout: 15_000 });
     await expect(page.locator("#wrap")).toContainText("Hello from fake ACP.");
     await expect(page.locator("#wrap")).toContainText("Allowed.");
-    await expect(page.locator("#hMode")).toContainText("agy");
+    await expect(page.locator("#hEnv")).toHaveText("Antigravity");
   });
 
   test("5b. new agy session whose send fails behind a proxy (HTML 502) shows the error and stops thinking", async ({ page }) => {

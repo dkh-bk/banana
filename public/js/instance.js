@@ -10,8 +10,8 @@
       document.documentElement.dataset.instance = inst.key;
       document.title = "Banana-" + inst.label;
 
-      var branch = document.getElementById("hBranch");
-      if (branch) {
+      var anchor = document.getElementById("pluginBtns");
+      if (anchor) {
         var b = document.createElement("span");
         b.className = "inst-badge";
         b.id = "hInstance";
@@ -20,7 +20,7 @@
         b.innerHTML = '<span class="inst-ic"></span><span class="inst-lb"></span>';
         b.firstChild.textContent = inst.icon;
         b.lastChild.textContent = inst.label;
-        branch.after(b);
+        anchor.before(b);
       }
 
       // Favicon: the normal icon with a colored dot in the bottom-right corner.

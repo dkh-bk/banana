@@ -72,11 +72,11 @@ test("the mode arrow has room next to its label on every width", async ({ page }
   }
 });
 
-test("on a big screen the header buttons end at the chat column's edge", async ({ page }) => {
+test("on a big screen the header spans the main column", async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1440 });
   await boot(page);
-  const [btn, box] = [(await page.locator("#scBtn").boundingBox())!, (await page.locator("#box").boundingBox())!];
-  expect(Math.abs(btn.x + btn.width - (box.x + box.width))).toBeLessThanOrEqual(2);
+  const [btn, main] = [(await page.locator("#scBtn").boundingBox())!, (await page.locator("main").boundingBox())!];
+  expect(Math.abs(main.x + main.width - (btn.x + btn.width) - 16)).toBeLessThanOrEqual(2);
   expect((await page.locator("aside").boundingBox())!.width).toBe(340);
 });
 
