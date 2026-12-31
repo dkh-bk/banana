@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, isAbsolute, resolve } from "node:path";
 
 const argIdx = process.argv.indexOf("--provider");
 const provider = argIdx >= 0 && process.argv[argIdx + 1] ? process.argv[argIdx + 1] : "agy";
@@ -145,19 +145,23 @@ async function handlePrompt(id, params) {
     }
   }
 
-  // "writeto <path> ..." asks to edit each path, then writes it through the client when allowed.
+  // "writeto <path> ..." asks to edit each path, then writes it through the client when allowed. An absolute
+  // path is only reported (the real agent writes it itself). "hook <rule>": a guard hook forced the question.
+  const rules = text.match(/hook (\S+)/)?.[1];
   const writeTargets = [...text.matchAll(/writeto (\S+)/g)].map((m) => m[1]);
   if (writeTargets.length) {
     const out = [];
     for (const path of writeTargets) {
       const res = await sendRequest("session/request_permission", {
         sessionId: session.sessionId,
-        toolCall: { toolCallId: `tc-${toolSeq++}`, title: `write_file ${path}`, kind: "edit", locations: [{ path: join(session.cwd, path) }], rawInput: { path } },
+        toolCall: { toolCallId: `tc-${toolSeq++}`, title: `write_file ${path}`, kind: "edit", locations: [{ path: resolve(session.cwd, path) }], rawInput: { path } },
+        ...(rules && { _meta: { antigravity: { autoReview: { trigger: { type: "force_ask_hook", detail: rules.split("+").map((r) => `${r} :: ${path}`).join("; ") } } } } }),
         options: [{ optionId: "once", kind: "allow_once", name: "Allow once" }, { optionId: "reject", kind: "reject_once", name: "Reject" }],
       }).catch(() => ({ outcome: { outcome: "cancelled" } }));
       const allowed = res?.outcome?.outcome === "selected" && res.outcome.optionId === "once";
       let wrote = false;
-      if (allowed) wrote = await sendRequest("fs/write_text_file", { sessionId: session.sessionId, path: join(session.cwd, path), content: "# note\n" }).then(() => true, () => false);
+      if (allowed && isAbsolute(path)) wrote = true;
+      else if (allowed) wrote = await sendRequest("fs/write_text_file", { sessionId: session.sessionId, path: join(session.cwd, path), content: "# note\n" }).then(() => true, () => false);
       out.push(`${path}:${wrote ? "wrote" : "refused"}`);
     }
     emitUpdate(session, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: out.join(" ") } });

@@ -10,6 +10,7 @@ import { pending, send } from "./agent.js";
 import { HOME } from "./http.js";
 import * as push from "./push.js";
 import { isReviewSid, tagReview } from "./review.js";
+import { inSameRepoWorktree } from "./worktree-edits.js";
 
 export type ProviderId = "agy";
 export type Image = { mediaType: string; data: string };
@@ -158,6 +159,18 @@ function truncToolOut(s: string): string {
 }
 // Model/mode last sent to the agent per session, so a turn only calls set_model/set_mode on a change.
 const sessionApplied = new Map<string, { model?: string; mode?: string }>();
+
+// Sessions where the user answered an edit with "Always"; agy only offers "once", so it is remembered here.
+const alwaysEdits = new Set<string>();
+const EDIT_MODES = ["auto", "accept-edits"];
+
+// An edit is asked about only for being outside the session folder. A guard hook that names any other
+// rule (a credential file, say) must reach the user.
+function isPlainEdit(params: any): boolean {
+  if (params?.toolCall?.kind !== "edit") return false;
+  const trigger = params._meta?.antigravity?.autoReview?.trigger;
+  return trigger?.type !== "force_ask_hook" || /^write-outside :: [^;]+$/.test(String(trigger.detail));
+}
 
 const PROVIDER_IDS: readonly ProviderId[] = ["agy"];
 const PROBE_DIR = join(HOME, ".cache", "claude-sdk-app", "acp-probe");
@@ -508,12 +521,12 @@ export class AcpProcess {
     return null;
   }
 
-  private handlePermissionRequest(params: any): Promise<object> {
+  private async handlePermissionRequest(params: any): Promise<object> {
     const native = params?.sessionId;
-    if (typeof native !== "string") return Promise.resolve({ outcome: { outcome: "cancelled" } });
+    if (typeof native !== "string") return { outcome: { outcome: "cancelled" } };
     const sid = acpId(this.provider, native);
     const run = acpRuns.get(sid);
-    if (!run) return Promise.resolve({ outcome: { outcome: "cancelled" } });
+    if (!run) return { outcome: { outcome: "cancelled" } };
 
     const toolCall = params?.toolCall ?? {};
     const options: { optionId: string; kind: string; name?: string }[] = Array.isArray(params?.options) ? params.options : [];
@@ -526,7 +539,16 @@ export class AcpProcess {
     };
     if (isReviewSid(sid)) {
       const optionId = pick(["allow_once", "allow_always"]); // called agents work without asking
-      return Promise.resolve(optionId ? { outcome: { outcome: "selected", optionId } } : { outcome: { outcome: "cancelled" } });
+      return optionId ? { outcome: { outcome: "selected", optionId } } : { outcome: { outcome: "cancelled" } };
+    }
+
+    const plainEdit = isPlainEdit(params), once = pick(["allow_once"]);
+    if (plainEdit && once && run.mode !== "plan") {
+      const paths = [...(toolCall.locations ?? []), ...(toolCall.content ?? [])].map((x: any) => x?.path).filter((x) => typeof x === "string");
+      const allowed = alwaysEdits.has(sid) || (EDIT_MODES.includes(run.mode ?? "") && await inSameRepoWorktree(run.cwd, paths));
+      // the turn may have been stopped while git answered
+      if (run.cancelled || acpRuns.get(sid) !== run) return { outcome: { outcome: "cancelled" } };
+      if (allowed) return { outcome: { outcome: "selected", optionId: once } };
     }
 
     return new Promise((resolve) => {
@@ -541,7 +563,10 @@ export class AcpProcess {
         }
         let optionId: string | undefined;
         if (a === "y") optionId = pick(["allow_once", "allow_always"]);
-        else if (a === "a") optionId = pick(["allow_always", "allow_once"]);
+        else if (a === "a") {
+          optionId = pick(["allow_always", "allow_once"]);
+          if (plainEdit) alwaysEdits.add(sid);
+        }
         else optionId = pick(["reject_once", "reject_always"]);
         resolve(optionId ? { outcome: { outcome: "selected", optionId } } : { outcome: { outcome: "cancelled" } });
       };
@@ -1134,6 +1159,7 @@ export async function deleteAcpSession(sid: string): Promise<void> {
   sessionCwds.delete(sid);
   sessionTitles.delete(sid);
   sessionApplied.delete(sid);
+  alwaysEdits.delete(sid);
   sessionCommands.delete(sid);
   sessionContext.delete(sid);
   sessionListCache = null;

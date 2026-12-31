@@ -39,6 +39,7 @@ server.ts ── auth gate (passkey / TOTP session, optional Access JWT)
 |---|---|
 | `lib/agent.ts` | One SDK run per session, the live event stream, permission prompts, the system prompt (agent name) |
 | `lib/acp.ts` | ACP client: one shared JSON-RPC stdio process per provider, events mapped onto the same SSE types. Session id `agy:<id>`; a bare UUID is Claude |
+| `lib/worktree-edits.ts` | Tells whether an edit outside the session folder is in another worktree of the same repo; ACP sessions in Auto or Accept edits then skip the question |
 | `lib/go.ts` | The Go backend: Claude Code with `ANTHROPIC_BASE_URL` pointed at an OpenCode Go gateway, live model list, blocked folders |
 | `lib/review.ts` | Review store: each reviewer's answers per host session and the context file it reads |
 | `lib/handoff.ts` | Exports a session as compact markdown so another agent can continue it |

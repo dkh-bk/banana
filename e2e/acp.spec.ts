@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -178,6 +179,57 @@ test.describe("ACP core (fake agent, node-level)", () => {
     const nextMine = capNext.events.filter((e) => e.sid === sid);
     expect(nextMine.find((e) => e.type === "result")?.subtype).toBe("success");
     expect(nextMine[nextMine.length - 1]?.type).toBe("idle");
+  });
+
+  test.describe("edits outside the session folder", () => {
+    let root: string, repo: string, wt: string;
+    test.beforeAll(async () => {
+      root = await mkdtemp(join(tmpdir(), "acp-wt-"));
+      repo = join(root, "repo"); wt = join(root, "wt");
+      await mkdir(repo); await mkdir(join(root, "other"));
+      const git = (...a: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com", ...a], { stdio: "ignore" });
+      git("init"); git("commit", "--allow-empty", "--no-verify", "-m", "init"); git("worktree", "add", wt, "-b", "wt");
+      await symlink(join(root, "other"), join(wt, "link"));
+      await symlink(join(root, "missing.txt"), join(wt, "dangling"));
+    });
+    test.afterAll(() => rm(root, { recursive: true, force: true }));
+
+    // Runs one turn, answers each question with `reply`, returns how many were asked and the agent's report.
+    async function edit(sid: string, text: string, mode: string, reply = "n") {
+      const cap = captureSse((e) => { if (e.sid === sid && e.type === "permission") agent.pending.get(e.id)?.answer(reply); });
+      try { await acp.runAcpTurn({ sid, isNew: false, text, images: [], title: "edit", cwd: repo, mode }); } finally { cap.stop(); }
+      const mine = cap.events.filter((e) => e.sid === sid);
+      return { asked: mine.filter((e) => e.type === "permission").length, out: mine.filter((e) => e.type === "text").map((e) => e.text).join("") };
+    }
+    const session = async () => (await acp.newAcpSession("agy", repo)).sid;
+
+    test("Auto and Accept edits answer for another worktree of the same repo", async () => {
+      const sid = await session(), file = join(wt, "new", "a.ts");
+      for (const mode of ["auto", "accept-edits"]) for (const hook of ["", " hook write-outside"]) {
+        expect(await edit(sid, `writeto ${file}${hook}`, mode), mode + hook).toEqual({ asked: 0, out: `${file}:wrote` });
+      }
+    });
+
+    test("everything else still asks", async () => {
+      const sid = await session(), file = join(wt, "a.ts");
+      for (const [why, text, mode] of [
+        ["another folder", `writeto ${join(root, "other", "a.ts")}`, "auto"],
+        ["a sibling with the same prefix", `writeto ${wt}-2/a.ts`, "auto"],
+        ["a link out of the worktree", `writeto ${join(wt, "link", "a.ts")}`, "auto"],
+        ["a dangling link", `writeto ${join(wt, "dangling")}`, "auto"],
+        ["git internals", `writeto ${join(repo, ".git", "hooks", "pre-commit")}`, "auto"],
+        ["another guard rule", `writeto ${file} hook read-secret+write-outside`, "auto"],
+        ["manual mode", `writeto ${file}`, "default"],
+      ]) expect((await edit(sid, text, mode)).asked, why).toBe(1);
+    });
+
+    test("Always for this session is remembered for edits, in that session only", async () => {
+      const sid = await session(), file = join(root, "other", "a.ts");
+      expect(await edit(sid, `writeto ${file} writeto ${file}`, "default", "a")).toEqual({ asked: 1, out: `${file}:wrote ${file}:wrote` });
+      expect((await edit(sid, `writeto ${file}`, "auto")).asked).toBe(0);
+      expect((await edit(sid, `writeto ${file} hook read-secret+write-outside`, "auto")).asked).toBe(1);
+      expect((await edit(await session(), `writeto ${file}`, "auto")).asked).toBe(1);
+    });
   });
 
   test("model and mode switch between turns reach the agent", async () => {
