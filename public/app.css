@@ -142,10 +142,6 @@ button, select { font: inherit; color: inherit; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .think.live summary, .tool.running pre.out,
-  .wrap.busy:not(:has(> .steps.working:not([hidden]), > .steps:last-child:not(.flat, [hidden]), > .perm, > .text:last-child))::after {
-    background: none !important; color: var(--accent) !important;
-  }
 }
 /* Thin, arrowless scrollbars (like Claude Code desktop): a rounded thumb on a transparent track. */
 ::-webkit-scrollbar { width: 10px; height: 10px; }

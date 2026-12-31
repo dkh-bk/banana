@@ -116,7 +116,8 @@ test("a link to an archived session opens it, with its row marked, until another
     await expect(row).toBeInViewport({ ratio: 1 });
     await expect(page.locator(".proj[open]")).toHaveCount(1);
     await expect(page).toHaveURL(new RegExp(`session=${id}`));
-    await expect(page.locator("#wrap .user").first()).toBeAttached();
+    // the newest session on this machine: its last page may hold no user message
+    await expect(page.locator("#wrap").locator(".user, .text, .steps").first()).toBeAttached();
     await page.evaluate(() => (window as any).eval("newSession().then(() => loadSessions())"));
     await expect(row).toHaveCount(0);
   } finally {
