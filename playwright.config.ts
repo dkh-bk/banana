@@ -37,6 +37,7 @@ export default defineConfig({
       E2E_SESSION_LOG: process.env.E2E_SESSION_LOG,
       ACP_FAKE: "1",
       ACP_CACHE_FILE: join(tmpdir(), "csw-acp-cache-e2e.json"),
+      XDG_CACHE_HOME: join(tmpdir(), "csw-cache-e2e"),
       OPENCODE_GO_KEY: "test",
       GO_BASE_URL: "http://127.0.0.1:9",
       GO_MODELS_URL: process.env.GO_MODELS_URL,

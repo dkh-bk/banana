@@ -2,6 +2,7 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdir, open, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { listSessions, getSessionMessages, getSessionInfo, renameSession, forkSession, archiveSession, deleteSession, tagSession } from "@anthropic-ai/claude-agent-sdk";
@@ -16,6 +17,48 @@ import { reviewSessionIds } from "../lib/review.js";
 import { nestUnder, readParents, shownParent } from "../lib/session-parents.js";
 
 const isEnv = (v: unknown): v is Env => v === "claude" || v === "agy";
+
+const inDir = (p: string, dir: string) => !!dir && (p === dir || p.startsWith(dir + sep));
+const expandHome = (p: string, home: string) => (p === "~" ? home : p.startsWith("~/") ? join(home, p.slice(2)) : p);
+
+export type SessionFilterContext = {
+  home?: string;
+  tmpDirs?: string[];
+  cacheDir?: string;
+  quickChatCwd?: string;
+  keptQuick?: ReadonlySet<string>;
+  scratchDir?: string;
+  favorites?: ReadonlySet<string>;
+  linked?: string;
+};
+
+export type SessionFilterItem = {
+  id: string;
+  cwd?: string;
+  title?: string;
+  live?: boolean;
+};
+
+// Hide temp/cache/agent-created sessions and empty drafts across all backends.
+export function isHiddenSession(item: SessionFilterItem, ctx: SessionFilterContext = {}): boolean {
+  if (ctx.linked && item.id === ctx.linked) return false;
+  const home = ctx.home ?? HOME;
+  const rawCwd = item.cwd?.trim();
+  const norm = rawCwd ? resolve(expandHome(rawCwd, home)) : "";
+  const quickChat = ctx.quickChatCwd ? resolve(expandHome(ctx.quickChatCwd, home)) : "";
+  if (norm && quickChat && norm === quickChat) return !ctx.keptQuick?.has(item.id);
+  if (!item.live && !(item.title ?? "").trim()) return true;
+  if (!norm) return false;
+  if (ctx.favorites?.has(norm) || (rawCwd && ctx.favorites?.has(rawCwd))) return false;
+  const scratch = ctx.scratchDir ? resolve(expandHome(ctx.scratchDir, home)) : "";
+  if (scratch && inDir(norm, scratch)) return false;
+  if (norm.split(sep).includes(".agent-tmp")) return true;
+  const tmpDirs = (ctx.tmpDirs ?? [tmpdir(), "/tmp", "/var/tmp"]).map((d) => resolve(d));
+  if (tmpDirs.some((d) => inDir(norm, d))) return true;
+  const cacheDir = resolve(ctx.cacheDir ?? (process.env.XDG_CACHE_HOME || join(home, ".cache")));
+  if (inDir(norm, cacheDir)) return true;
+  return false;
+}
 
 async function sendHandoff(
   res: Parameters<Route["handle"]>[1],
@@ -370,18 +413,30 @@ export const routes: Route[] = [
       go: { available: goAvailable, models: goModelList, blockedDirs: GO_BLOCKED_DIRS, defaultModel: GO_DEFAULT_MODEL },
     };
     const reviewSids = await reviewSessionIds();
-    const visible = (id: string, cwd?: string) => !reviewSids.has(id) && !sideChats.has(id) && (!cwd || cwd !== quickChatCwd || keptQuick.has(id));
+    const filterCtx: SessionFilterContext = {
+      home: HOME,
+      quickChatCwd,
+      keptQuick,
+      scratchDir,
+      favorites: new Set(favorites),
+      linked,
+    };
+    const visible = (id: string, cwd?: string, title?: string, live = false) =>
+      !reviewSids.has(id) && !sideChats.has(id) && !isHiddenSession({ id, cwd, title, live }, filterCtx);
     const listed = [
       // a brand-new session has no transcript yet for its first moments; list it from its run
-      ...[...runs].filter(([id, r]) => visible(id, r.cwd) && !sessions.some((s) => s.sessionId === id)).map(([id, r]) => ({ id, backend: r.backend ?? "claude", pinned: false, title: r.title, lastModified: Date.now(), cwd: r.cwd, branch: null })),
-      ...sessions.filter((s) => s.cwd && (!s.archived || s.sessionId === linked) && visible(s.sessionId, s.cwd)).map((s) => ({
+      ...[...runs].filter(([id, r]) => visible(id, r.cwd, r.title, true) && !sessions.some((s) => s.sessionId === id)).map(([id, r]) => ({ id, backend: r.backend ?? "claude", pinned: false, title: r.title, lastModified: Date.now(), cwd: r.cwd, branch: null })),
+      ...sessions.filter((s) => {
+        const title = s.customTitle || (s as any).headTitle || s.summary;
+        return s.cwd && (!s.archived || s.sessionId === linked) && visible(s.sessionId, s.cwd, title, runs.has(s.sessionId));
+      }).map((s) => ({
         // the live host knows the backend before the transcript has an assistant line to sniff
         id: s.sessionId, backend: runs.get(s.sessionId)?.backend ?? hosts.get(s.sessionId)?.backend ?? (s as any).backend ?? "claude", pinned: s.tag === "pinned", title: s.customTitle || (s as any).headTitle || s.summary, lastModified: s.lastModified, cwd: s.cwd, branch: s.gitBranch && s.gitBranch !== "HEAD" ? s.gitBranch : null, groupCwd: (s as any).groupCwd, archived: !!s.archived,
       })),
-      ...[...acpRuns].filter(([id, r]) => visible(id, r.cwd) && !acpSessions.some((s) => s.sid === id)).map(([id, r]) => ({
+      ...[...acpRuns].filter(([id, r]) => visible(id, r.cwd, r.title, true) && !acpSessions.some((s) => s.sid === id)).map(([id, r]) => ({
         id, backend: r.provider, pinned: false, title: r.title, lastModified: Date.now(), cwd: r.cwd, branch: null,
       })),
-      ...acpSessions.filter((s) => s.cwd && visible(s.sid, s.cwd)).map((s) => ({
+      ...acpSessions.filter((s) => s.cwd && visible(s.sid, s.cwd, s.title, acpRuns.has(s.sid))).map((s) => ({
         id: s.sid, backend: s.provider, pinned: false, title: s.title, lastModified: Date.parse(s.updatedAt) || 0, cwd: s.cwd, branch: null,
       })),
     ];
