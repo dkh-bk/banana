@@ -114,6 +114,27 @@ test("Settings fits a phone, with long passkey names and devices in the Security
   }
 });
 
+test("phone: a long model name and a long queued prompt stay inside the composer, a closed drawer casts no shadow", async ({ page }) => {
+  for (const width of [320, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await boot(page);
+    const m = await page.evaluate(() => {
+      (document.getElementById("projBtn") as HTMLButtonElement).disabled = true; // an open session
+      const model = document.getElementById("modelBtn")!;
+      model.classList.add("is-agy");
+      model.innerHTML = '<span class="agy-mark"><svg width="13" height="13"></svg></span>Gemini Example (High)';
+      model.dataset.short = "Gemini Example (High)";
+      const queue = document.getElementById("queueBox")!;
+      queue.hidden = false;
+      queue.innerHTML = `<div class="queued"><span class="qt">${"a long queued prompt ".repeat(8)}</span><button type="button">x</button></div>`;
+      const right = (sel: string) => document.querySelector(sel)!.getBoundingClientRect().right;
+      return { mic: right("#micBtn") <= right("#box"), queue: right(".queued button") <= right("#box"),
+        model: model.getBoundingClientRect().width >= 44, shadow: getComputedStyle(document.querySelector("aside")!).boxShadow };
+    });
+    expect(m, `${width}px`).toEqual({ mic: true, queue: true, model: true, shadow: "none" });
+  }
+});
+
 test("phone composer stays small: one row of chips, one line of text, one row of controls", async ({ page }) => {
   for (const look of ["warm", "clean", "compact"]) for (const width of [320, 360, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
