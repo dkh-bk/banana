@@ -1,8 +1,9 @@
 // Git tools: file history in the Files panel and switching the local branch from the header.
 import { test, expect, type Page } from "@playwright/test";
+import { moveToRepo, openInRepo } from "./open-in-repo.js";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 
 const DIR = join(import.meta.dirname, "..", "e2e-sandbox", "git-tools");
 const DIR2 = join(import.meta.dirname, "..", "e2e-sandbox", "git-tools-2");
@@ -34,14 +35,12 @@ const commitIn = (dir: string, msg: string, date: string) => {
 };
 const commit = (msg: string, date: string) => commitIn(DIR, msg, date);
 const open = async (page: Page, name: string) => {
-  await page.goto("/");
-  await expect(page.locator("#projBtn")).toContainText(basename(process.cwd()));
+  await openInRepo(page);
   await page.evaluate((p) => (window as any).openFile(p), REL(name));
 };
 const editor = (page: Page) => page.locator("#fCode textarea");
 const booted = async (page: Page) => {
-  await expect(page.locator("#projBtn")).toContainText(basename(process.cwd()));
-  await page.waitForFunction(() => (0, eval)("urlReady") === true);
+  await moveToRepo(page);
 };
 
 test.beforeEach(() => init());

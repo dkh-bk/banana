@@ -11,7 +11,34 @@ async function waitForAcpBackends(page: Page) {
   await page.evaluate(() => (window as any).loadSessions());
 }
 
+test("Quick Chat is hidden until it is turned on in Settings", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction("urlReady === true");
+  await expect(page.locator("#qcFab")).toBeHidden();
+  await page.keyboard.press("Alt+KeyM");
+  await expect(page.locator("#qcPop")).toBeHidden();
+
+  const box = page.locator("#setQuickChat");
+  const flip = () => box.evaluate((el) => (el as HTMLInputElement).click());
+  await expect(box).not.toBeChecked();
+  await flip();
+  await expect(page.locator("#qcFab")).toBeVisible();
+  await page.reload();
+  await expect(box).toBeChecked();
+  await page.locator("#qcFab").click();
+  await expect(page.locator("#qcPop")).toBeVisible();
+
+  await flip();
+  await expect(page.locator("#qcPop")).toBeHidden();
+  await expect(page.locator("#qcFab")).toBeHidden();
+  await flip();
+  await expect(page.locator("#qcFab")).toBeVisible();
+  await expect(page.locator("#qcPop")).toBeHidden(); // turned off means closed
+});
+
 test.describe("Quick Chat (Monkey Assistant)", () => {
+  test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("quickChat", "1")));
+
   test("opens via launcher and Alt+M, closes without confirm when empty, defaults to main env", async ({ page }) => {
     await page.goto("/");
     await waitForAcpBackends(page);

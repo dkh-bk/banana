@@ -686,7 +686,7 @@
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === "KeyM") {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === "KeyM" && !dock.hidden) {
       e.preventDefault();
       toggleOpen();
       return;
@@ -828,6 +828,16 @@
   });
   fab.title = `${AGENT_NAME} · drag to move`;
   addEventListener("resize", () => placeDock(savedPos()));
+
+  // Off by default. Turning it off only hides it: a started chat is kept and comes back with the button.
+  const box = $("setQuickChat");
+  try { box.checked = localStorage.getItem("quickChat") === "1"; } catch {}
+  dock.hidden = !box.checked;
+  box.addEventListener("change", () => {
+    try { localStorage.setItem("quickChat", box.checked ? "1" : "0"); } catch {}
+    if (!box.checked) toggleOpen(false);
+    dock.hidden = !box.checked;
+  });
 
   loadSaved();
   applySavedSize();

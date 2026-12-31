@@ -194,7 +194,8 @@ function inScratch(p) {
   return p === root || p.startsWith(root + "/");
 }
 const folderName = (p) => (inScratch(p) ? "Scratch" : base(p));
-const freshCwd = () => (inScratch(state.cwd) ? state.scratchDir : state.cwd);
+// Folder of a new session nobody picked a folder for; the current one when there is no scratch folder.
+const freshCwd = () => state.scratchDir || state.cwd;
 const ago = (ms) => { const m = (Date.now() - ms) / 60000; return m < 60 ? `${Math.max(1, m | 0)}m` : m < 1440 ? `${(m / 60) | 0}h` : `${(m / 1440) | 0}d`; };
 const dur = (ms) => {
   const s = Math.max(0, Math.round(ms / 1000));

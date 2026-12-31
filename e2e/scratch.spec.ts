@@ -135,6 +135,23 @@ test.describe("Scratch folders", () => {
     await expect(group.locator(`.s[data-id="${sid1}"]`)).toBeVisible();
   });
 
+  test("the app and the New buttons start from scratch, whatever folder was open", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("#projBtn")).toContainText("Start from scratch");
+    const root = await page.evaluate<string>("state.scratchDir");
+    for (const id of ["#hNew", "#newBtn"]) {
+      await page.evaluate((d) => (window as any).newSession(d), CACHE_DIR);
+      await expect.poll(() => page.evaluate<string>("state.cwd")).toBe(CACHE_DIR);
+      await page.locator(id).evaluate((el) => (el as HTMLElement).click());
+      await expect.poll(() => page.evaluate<string>("state.cwd")).toBe(root);
+    }
+    expect(scratchFolders(root)).toEqual([]);
+
+    await page.locator("#projBtn").click();
+    await page.getByText("Open folder…").click();
+    await expect.poll(() => page.evaluate<string>("dirPath")).toBe(realpathSync(homedir())); // not the hidden scratch root
+  });
+
   test("a scratch folder with no listed session yet stays in the one Scratch group", async ({ page, request }) => {
     await page.goto("/");
     await waitForAcpBackends(page);

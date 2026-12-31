@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { moveToRepo, openInRepo } from "./open-in-repo.js";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { homedir } from "node:os";
@@ -38,8 +39,7 @@ test.beforeAll(() => {
 });
 
 async function openSandbox(page: Page) {
-  await page.goto("/");
-  await expect(page.locator("#projBtn")).toContainText(REPO);
+  await openInRepo(page);
   await page.locator("#projBtn").click();
   await page.getByText("Open folder…").click();
   await page.locator('#dirs [data-go$="/e2e-sandbox"]').click(); // row text is "📁 e2e-sandbox"
@@ -197,8 +197,8 @@ test.describe("UI (no model calls)", () => {
     await sects.locator(".cp").click();
     expect(await read()).toBe("Part **one**");
   });
-  test("loads with default folder and sessions grouped by project", async ({ page }) => {
-    await page.goto("/");
+  test("shows the picked folder and sessions grouped by project", async ({ page }) => {
+    await openInRepo(page);
     await expect(page.locator("#hCwd")).toHaveText(REPO_HOME);
     await expect(page.locator(`.proj[data-cwd$="/${REPO}"]`)).toBeAttached();
     await expect(page.locator(".empty")).toContainText("New session");
@@ -249,8 +249,7 @@ test.describe("UI (no model calls)", () => {
   });
 
   test("@ lists files and folders of the session folder; Tab inserts the path", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.locator("#projBtn")).toContainText(REPO);
+    await openInRepo(page);
     await page.locator("#prompt").pressSequentially("fix @servts");
     await expect(page.locator("#atPop .item.sel")).toContainText("server.ts");
     await page.locator("#prompt").press("Tab");
@@ -511,7 +510,7 @@ test.describe("UI (no model calls)", () => {
   test("mobile: drawer, bottom sheet, no horizontal scroll", async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
     const page = await ctx.newPage();
-    await page.goto("/");
+    await openInRepo(page);
     await expect(page.locator("#hCwd")).toHaveText(REPO_HOME);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await expect(page.locator("#hUsage")).toBeHidden();
@@ -540,7 +539,7 @@ test.describe("UI (no model calls)", () => {
     const page = await ctx.newPage();
     let sent = 0;
     await page.route("**/prompt", (r) => { sent++; return r.abort(); }); // never start a real turn
-    await page.goto("/");
+    await openInRepo(page);
     await expect(page.locator("#hCwd")).toHaveText(REPO_HOME);
     await page.locator("#prompt").fill("one");
     await page.locator("#prompt").press("End");
@@ -561,8 +560,7 @@ test.describe("UI (no model calls)", () => {
   });
 
   test("Files panel: tree, fuzzy filter, highlighted viewer, remembered when reopened", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.locator("#projBtn")).toContainText(REPO);
+    await openInRepo(page);
     await page.locator("#filesBtn").click();
     const tree = page.locator("#fTree");
     await expect(tree.locator('.fr[data-p="server.ts"]')).toBeVisible();
@@ -650,8 +648,7 @@ test.describe("UI (no model calls)", () => {
   });
 
   test("Terminal panel: shell in the session folder, survives a reload, tabs, exit", async ({ page, request }) => {
-    await page.goto("/");
-    await expect(page.locator("#projBtn")).toContainText(REPO);
+    await openInRepo(page);
     await page.locator("#termBtn").click();
     const tabs = page.locator("#tTabs .ttab");
     await expect(tabs).toHaveCount(1);

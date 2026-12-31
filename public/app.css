@@ -1660,6 +1660,7 @@ details.sysnote { display: block; }
 .qc-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .36); z-index: 44; }
 .qc-backdrop[hidden] { display: none; }
 .qc-dock { position: absolute; right: 18px; bottom: 18px; z-index: 45; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+.qc-dock[hidden] { display: none; }
 .qc-dock > * { pointer-events: auto; }
 @container (max-width: 960px) {
   .qc-dock { right: 14px; bottom: 118px; }

@@ -66,7 +66,7 @@ Banana keeps no database. Agent sessions stay where each agent writes them (`~/.
 - **Reviewers:** call another agent into a session; it reads the transcript and answers next to the lead's turns (meeting view). Each ask is review only (writes nothing but its own notes) or full access (edits and commands without asking, refused while the lead is working); the composer chip picks it and remembers it per agent.
 - **Handoff:** continue a session in another backend from a markdown export of it.
 - **Background runs:** sessions running in a terminal or a headless worker show up live; a session open in a CLI can be taken over.
-- **Side chat and Quick Chat:** fork the current session to ask on the side, or open a throwaway chat in an empty folder.
+- **Side chat and Quick Chat:** fork the current session to ask on the side, or open a throwaway chat in an empty folder (Quick Chat is off until turned on in Settings).
 
 ## Cost on the machine
 

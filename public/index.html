@@ -179,7 +179,7 @@ try {
   </dialog>
 
   <div class="qc-backdrop" id="qcBackdrop" hidden></div>
-  <div class="qc-dock" id="qcDock">
+  <div class="qc-dock" id="qcDock" hidden>
     <section class="qc-pop" id="qcPop" aria-label="Quick Chat" hidden>
       <div class="qc-rz qc-rz-l" data-qc-rz="l" title="Drag to resize · double-click to reset"></div>
       <div class="qc-rz qc-rz-t" data-qc-rz="t" title="Drag to resize · double-click to reset"></div>
@@ -350,6 +350,7 @@ try {
     <label><input type="checkbox" id="setSound"><span>Sound when done<small>A soft blip when __AGENT_NAME__ finishes a reply; phones also buzz lightly.</small></span></label>
     <label><input type="checkbox" id="setPush"><span>Notifications<small>Notify me when a session finishes responding while the app isn't open.</small></span></label>
     <div id="setNote"></div>
+    <label><input type="checkbox" id="setQuickChat"><span>Quick Chat<small>A floating button (Alt+M) for a throwaway chat in an empty folder.</small></span></label>
     <label><span>Voice input language<small id="setVoiceNote">Hold Space in an empty box, click <i data-icon="mic"></i>, or type /voice.</small></span><select class="chip" id="setVoiceLang"></select></label>
     <div class="sec-plugins">
       <div class="sec-head">Plugins</div>

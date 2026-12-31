@@ -1,13 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openInRepo } from "./open-in-repo.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { expandedSteps } from "./expanded-steps.js";
 
 test.use(expandedSteps);
 
-const REPO = basename(process.cwd());
 const SANDBOX = join(import.meta.dirname, "..", "e2e-sandbox");
 
 test.beforeAll(() => { mkdirSync(SANDBOX, { recursive: true }); });
@@ -19,8 +19,7 @@ async function pickModel(page: Page, label: string) {
 }
 
 async function openSandbox(page: Page) {
-  await page.goto("/");
-  await expect(page.locator("#projBtn")).toContainText(REPO);
+  await openInRepo(page);
   await page.locator("#projBtn").click();
   await page.getByText("Open folder…").click();
   await page.locator('#dirs [data-go$="/e2e-sandbox"]').click();

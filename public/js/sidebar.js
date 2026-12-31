@@ -498,7 +498,7 @@ function applySessions(d) {
   // the current folder's group: the one showing the open session, else holding a session of state.cwd (a nested one may be
   // shown in another folder, so it does not count), else state.cwd itself (the scratch root for a scratch folder)
   const groupWith = (test) => [...groups].find(([key, list]) => list.some((s) => test(s, key)))?.[0];
-  const curGroup = groupWith((s) => s.id === state.sessionId) ?? groupWith((s, key) => s.cwd === state.cwd && groupKey(s) === key) ?? freshCwd();
+  const curGroup = groupWith((s) => s.id === state.sessionId) ?? groupWith((s, key) => s.cwd === state.cwd && groupKey(s) === key) ?? (inScratch(state.cwd) ? state.scratchDir : state.cwd);
   if (curGroup && !groups.has(curGroup)) groups.set(curGroup, []);
   const hasRun = (list) => (list.some((s) => live(s.id)) ? 1 : 0);
   const groupTs = (cwd, list) => (list.length ? Math.max(...list.map((s) => s.lastModified)) : cwd === curGroup ? Infinity : 0);

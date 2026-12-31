@@ -1,5 +1,6 @@
 // HTML files open as a live preview from any device: assets inlined by the server, the page isolated from this app.
 import { test, expect, type Page } from "@playwright/test";
+import { openInRepo } from "./open-in-repo.js";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -47,9 +48,7 @@ test("html API: refuses other file types and paths outside home", async ({ reque
 });
 
 const start = async (page: Page) => {
-  await page.goto("/");
-  await expect(page.locator("#projBtn")).not.toBeEmpty();
-  await page.waitForFunction(() => (0, eval)("state.home && state.cwd"));
+  await openInRepo(page);
 };
 
 test("every way an agent writes the path becomes clickable, files outside the home folder do not", async ({ page }) => {

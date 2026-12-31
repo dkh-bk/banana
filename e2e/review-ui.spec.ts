@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
+import { openInRepo } from "./open-in-repo.js";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -24,9 +25,7 @@ async function createAgyHost(request: APIRequestContext, text = "host setup prom
 
 test.describe("review composer (Task 3)", () => {
   test("@ at start lists reviewers then files", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.locator("#prompt")).toBeVisible();
-    await expect(page.locator("#projBtn")).not.toContainText("…");
+    await openInRepo(page);
     await page.locator("#prompt").pressSequentially("@");
     const rows = page.locator("#atPop .item");
     await expect(rows.nth(0)).toContainText("@agy");

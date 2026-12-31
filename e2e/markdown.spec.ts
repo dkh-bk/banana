@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openInRepo } from "./open-in-repo.js";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +11,7 @@ test("bare URL wrapped in bold keeps the ** out of the link", async ({ page }) =
 });
 
 test("markdown links to project files open the Files panel", async ({ page }) => {
-  await page.goto("/");
+  await openInRepo(page);
   await expect(page.locator("#wrap .empty")).toBeVisible();
   const cwd = await page.evaluate(() => (window as any).eval("state.cwd"));
   await page.evaluate((cwd) => (window as any).addText([

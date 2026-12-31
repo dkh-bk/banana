@@ -50,7 +50,7 @@ $("projPop").addEventListener("click", (e) => {
   const item = e.target.closest(".item");
   if (!item) return void (e.target === e.currentTarget && ($("projPop").hidden = true)); // sheet backdrop
   $("projPop").hidden = true;
-  if (item.dataset.browse) openDir(state.cwd || state.home);
+  if (item.dataset.browse) openDir(inScratch(state.cwd) ? state.home : state.cwd || state.home);
   else newSession(item.dataset.path);
 });
 // composedPath, not closest: a click inside a popover may re-render it and detach the target.

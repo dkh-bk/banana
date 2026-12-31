@@ -66,7 +66,7 @@ Sessions running in a terminal or a headless worker show up live. Take over a se
 
 ### Side chat and Quick Chat
 
-Ask about the current session in a side chat (`/btw`) while the lead keeps working, or open a throwaway chat in an empty folder.
+Ask about the current session in a side chat (`/btw`) while the lead keeps working, or open a throwaway chat in an empty folder (Quick Chat, turned on in Settings).
 
 </td>
 </tr>

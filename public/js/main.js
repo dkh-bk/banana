@@ -19,12 +19,13 @@ setInterval(checkVersion, 5 * 60_000);
   const d = await getJson(sessionsUrl(deep));
   state.home = d.home;
   if (d.backends) state.backends = d.backends;
-  await newSession(d.defaultCwd);
+  state.scratchDir = d.scratchDir ?? "";
+  await newSession(state.scratchDir || d.defaultCwd);
   await loadSessions(d);
   const ds = deep && d.sessions.find((x) => x.id === deep);
   try {
     if (ds) await openSession(ds.id, ds.cwd, ds.branch);
-    else if (deep && isAcpSid(deep)) await openSession(deep, state.cwd, state.branch);
+    else if (deep && isAcpSid(deep)) await openSession(deep, d.defaultCwd, null);
     if (state.sessionId) revealSession();
   } catch (err) {
     console.warn("Failed to open deep-linked session:", err);
