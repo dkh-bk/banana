@@ -208,7 +208,7 @@ function sessionCards() {
 }
 const inMeeting = () => !!state.sessionId && sessionCards().length > 0;
 function whoHTML() {
-  if (!inMeeting()) return `${monkeyHTML("idle", 24)}<span>${esc(AGENT_NAME)}</span>`;
+  if (!inMeeting()) return `${monkeyHTML(24)}<span>${esc(AGENT_NAME)}</span>`;
   const env = hostEnv();
   return `${mrAvatar(env, 24)}<b>${esc(rvHostLabel())}</b><span class="mr-role">host</span>`;
 }

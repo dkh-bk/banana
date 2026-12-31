@@ -4,7 +4,6 @@ playwright-report/
 e2e-sandbox/
 .claude/settings.local.json
 .env*
-plugins/seasonal-effects/*.mp3
 docs/plan-*.md
 docs/mockups/
 docs/specs/

@@ -339,7 +339,7 @@ function greetingByHour() {
   const h = new Date().getHours();
   return h < 5 ? "Burning the midnight oil" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : h < 23 ? "Good evening" : "Burning the midnight oil";
 }
-function emptyView(settled) {
+function emptyView() {
   const pmap = new Map();
   for (const s of state.sessions) {
     if (s.cwd && !inScratch(s.cwd) && (!pmap.has(s.cwd) || s.lastModified > pmap.get(s.cwd))) pmap.set(s.cwd, s.lastModified);
@@ -348,15 +348,13 @@ function emptyView(settled) {
   const list = isFav
     ? state.favorites.map((cwd) => [cwd, pmap.get(cwd) ?? null]).sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1))
     : [...pmap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
-  let i = 0;
-  const st = () => ` style="--i:${i++}"`;
   const projsHtml = list.length
-    ? `<div class="empty-sec"${st()}>` +
+    ? `<div class="empty-sec">` +
         `<div class="empty-label">${isFav ? "Favorite projects" : "Recent projects"}</div>` +
         `<div class="empty-projs">` +
           list.map(([cwd, ts]) => {
             const on = cwd === state.cwd;
-            return `<button type="button" class="empty-proj${on ? " active" : ""}" data-cwd="${esc(cwd)}" title="${esc(tilde(cwd))}"${st()}>` +
+            return `<button type="button" class="empty-proj${on ? " active" : ""}" data-cwd="${esc(cwd)}" title="${esc(tilde(cwd))}">` +
               `<span class="ep-top">${isFav ? icon("star", 15, "star") : icon("folder", 15)}<span class="ep-name">${esc(base(cwd))}</span></span>` +
               `<span class="ep-time">${ts != null ? esc(ago(ts)) : ""}</span>` +
             `</button>`;
@@ -369,18 +367,17 @@ function emptyView(settled) {
   const nProj = new Set(todays.map((s) => (inScratch(s.cwd) ? state.scratchDir : s.cwd))).size;
   const pendingScratch = !!state.scratchDir && state.cwd === state.scratchDir;
   const statHtml = todays.length
-    ? `<div class="empty-stat"${st()}>Today: <b>${todays.length}</b> ${todays.length === 1 ? "session" : "sessions"} · <b>${nProj}</b> ${nProj === 1 ? "project" : "projects"}</div>`
+    ? `<div class="empty-stat">Today: <b>${todays.length}</b> ${todays.length === 1 ? "session" : "sessions"} · <b>${nProj}</b> ${nProj === 1 ? "project" : "projects"}</div>`
     : "";
-  wrap.innerHTML = `<div class="empty${settled ? " settled" : ""}">` +
+  wrap.innerHTML = `<div class="empty">` +
     `<div class="empty-hero">` +
-      `<div class="empty-mk"${st()}>${monkeyHTML("idle", 76)}<span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span></div>` +
-      `<b class="empty-greet"${st()}>${esc(greetingByHour())}</b>` +
-      `<div class="empty-sub"${st()}><span>New session</span><span class="sep">·</span>${pendingScratch ? `<span>new empty folder</span>` : `<span class="mono">${esc(tilde(state.cwd))}</span>`}</div>` +
+      `<div class="empty-mk">${monkeyHTML(76)}</div>` +
+      `<b class="empty-greet">${esc(greetingByHour())}</b>` +
+      `<div class="empty-sub"><span>New session</span><span class="sep">·</span>${pendingScratch ? `<span>new empty folder</span>` : `<span class="mono">${esc(tilde(state.cwd))}</span>`}</div>` +
       statHtml +
     `</div>` +
     projsHtml +
   `</div>`;
-  if (typeof aliveMonkey === "function") aliveMonkey();
 }
 wrap.addEventListener("click", (e) => {
   const p = e.target.closest(".empty-proj[data-cwd]");
@@ -551,7 +548,7 @@ function applySessions(d) {
     </details>`;
   }).join("");
   scroller.scrollTop = top;
-  if (wrap.querySelector(".empty")) emptyView(false);
+  if (wrap.querySelector(".empty")) emptyView();
   render();
 }
 
@@ -995,7 +992,6 @@ async function openSession(id, cwd, branch) {
     state.paging = { sid: id, cwd: resolvedCwd, isAcp: true, nextBefore: data.start ?? 0, hasMore: !!data.hasMore, total: data.total ?? 0, loading: false, loadedOlder: false };
     renderOlderBar();
     render(); scroll(true);
-    if (switching && typeof swapIn === "function") swapIn();
     Plugins.emit("session", { sid: state.sessionId, cwd: state.cwd });
     return;
   }
@@ -1046,7 +1042,6 @@ async function openSession(id, cwd, branch) {
   };
   renderOlderBar();
   render(); scroll(true);
-  if (switching && typeof swapIn === "function") swapIn();
   Plugins.emit("session", { sid: state.sessionId, cwd: state.cwd });
   if (followWanted()) startFollow();
 }

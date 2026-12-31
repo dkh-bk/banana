@@ -36,7 +36,6 @@ test("turn status shows inside the box while busy, then hides when idle", async 
   await expect(status).toHaveAttribute("data-state", "thinking");
   await expect(status.locator(".turn-label")).toHaveText("Monkey is thinking…");
   await expect(status.locator(".turn-time")).toHaveText(/^00:1[12]$/);
-  await expect(status.locator(".turn-monkey .monkey[data-state='thinking']")).toBeAttached();
   expect(await status.evaluate((el) => el.closest("#box") !== null)).toBe(true);
 
   await page.evaluate(`

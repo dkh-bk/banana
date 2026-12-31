@@ -1,6 +1,6 @@
 // Records the README demo: the real UI on a throwaway server, with scripted agent replies.
 // Run: npx tsx scripts/demo/record.ts [out.mp4]   (needs ffmpeg)
-// SCENES=office,chats records only those scenes; DEMO_PORT lets several takes run at once.
+// SCENES=review,chats records only those scenes; DEMO_PORT lets several takes run at once.
 import { chromium, type Frame, type Locator } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -103,7 +103,7 @@ try {
   await page.evaluate(() => { document.getElementById("cur")!.style.transform = "translate(900px, 420px)"; });
   await sleep(1200);
 
-  const wanted = (process.env.SCENES ?? "intro,chat,settings,office,season,review,chats,tour,handoff,live,panels,phone").split(",");
+  const wanted = (process.env.SCENES ?? "intro,chat,settings,review,chats,tour,handoff,live,panels,phone").split(",");
   if (wanted[0] !== "intro") {
     await page.evaluate(() => { for (const id of ["win", "cur"]) document.getElementById(id)!.classList.remove("hide"); document.getElementById("card")!.classList.add("hide"); });
     await sleep(600);
@@ -200,63 +200,10 @@ try {
       await app.locator('#accentSwatches [data-accent="theme"]').evaluate((el) => (el as HTMLElement).click());
       await click(app.locator('#themeSeg [data-val="dark"]'));
       await sleep(400);
-      await caption("Turn on the plugins you like");
-      await app.locator("#pluginList").evaluate((el) => el.scrollIntoView({ behavior: "smooth", block: "center" }));
-      await sleep(700);
-      for (const id of ["session-office", "seasonal-effects"]) {
-        await click(app.locator(`[data-plugin-toggle="${id}"]`));
-        await sleep(250);
-      }
       await sleep(500);
       await app.evaluate(`$("setDlg").close()`);
       await zoom(1);
       await sleep(500);
-    },
-    // Session Office plugin, following a turn
-    office: async () => {
-      await caption("Watch your agent work in a 3D office");
-      await click(await plugin("session-office", "Session Office"));
-      await zoom(1.35, 0.4, 0.75);
-      await sleep(900);
-      const ask = "Now add a test for it";
-      await app.evaluate(`$("prompt").value = ${JSON.stringify(ask)}; $("form").requestSubmit()`); // the office covers the composer
-      await sleep(150);
-      await emit({ type: "busy", before: 2, cwd: SHOP });
-      await emit({ type: "user", uuid: "00000000-0000-4000-8000-000000000004", text: ask, images: [] });
-      const steps: [string, object, string][] = [
-        ["Read", { file_path: "tests/discount.test.ts" }, "// cart discount tests"],
-        ["Edit", { file_path: "tests/discount.test.ts", old_string: "// cart discount tests", new_string: 'test("a repeated code counts once", () => {});' }, "The file has been updated."],
-        ["Bash", { command: "npm test" }, "1 passed"],
-      ];
-      for (const [i, [name, input, result]] of steps.entries()) {
-        await emit({ type: "tool", id: `o${i}`, name, input });
-        await sleep(2000);
-        await emit({ type: "tool_result", id: `o${i}`, content: result });
-      }
-      const text = "Added the test. It passes.";
-      await stream(text);
-      await emit({ type: "result", subtype: "success", turns: 4, cost: 0.0203 });
-      writeSession(sid, SHOP, [{ role: "user", text: ASK }, { role: "assistant", text: FIXED }, { role: "user", text: ask }, { role: "assistant", text }]);
-      await emit({ type: "idle" });
-      await sleep(1300);
-      await zoom(1);
-      await sleep(950);
-      await click(app.locator("#pluginViewClose"));
-      await sleep(300);
-    },
-    // Seasonal Effects plugin
-    season: async () => {
-      await caption("Snow in winter, petals for T\u1ebft");
-      await click(await plugin("seasonal-effects", "Seasonal effects"));
-      await click(app.locator('#pluginView [data-effect="snow"]'));
-      await sleep(300);
-      await click(app.locator("#pluginViewClose"));
-      await sleep(1300);
-      await click(await plugin("seasonal-effects", "Seasonal effects"));
-      await click(app.locator('#pluginView [data-effect="tet"]'));
-      await sleep(1300);
-      await app.locator('#pluginView [data-effect="off"]').evaluate((el) => (el as HTMLElement).click());
-      await app.locator("#pluginViewClose").evaluate((el) => (el as HTMLElement).click());
     },
     // Quick Chat, then a side chat
     chats: async () => {

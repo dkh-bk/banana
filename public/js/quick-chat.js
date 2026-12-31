@@ -7,9 +7,9 @@
   const pop = $("qcPop");
   const backdrop = $("qcBackdrop");
   const fab = $("qcFab");
-  const fabMk = $("qcFabMk");
+  $("qcFabMk").innerHTML = monkeyHTML(54);
+  $("qcAva").innerHTML = monkeyHTML(30);
   const dot = $("qcDot");
-  const ava = $("qcAva");
   const sub = $("qcSub");
   const envBar = $("qcEnvBar");
   const body = $("qcBody");
@@ -43,7 +43,6 @@
     turnAsst: null,
     perms: [], // { id, name, input }
     busy: false,
-    toolActive: false,
     statusLabel: "",
     unread: false,
     confirmMode: null, // null | "close" | "new"
@@ -97,7 +96,6 @@
     if (gone && !run) { resetConversation(); renderAll(); return; }
     qc.busy = !!run;
     qc.partial = !!run && !events;
-    qc.toolActive = false;
     qc.statusLabel = run ? "Thinking…" : "";
     qc.perms = [];
     if (events || run) {
@@ -164,14 +162,6 @@
     return "Working…";
   }
 
-  function monkeyState() {
-    if (qc.perms.length) return "permission";
-    if (qc.busy) return qc.toolActive ? "bash" : "thinking";
-    if (qc.msgs.some((m) => m.role === "err") && qc.msgs[qc.msgs.length - 1]?.role === "err") return "error";
-    if (qc.msgs.some((m) => m.role === "asst")) return "done";
-    return "idle";
-  }
-
   const scrollBody = (force) => scrollEnd(body, force);
 
   function renderEnvBar() {
@@ -205,7 +195,7 @@
       if (!emptyEl) {
         body.insertAdjacentHTML("afterbegin",
           `<div class="qc-empty">` +
-            `${typeof monkeyHTML === "function" ? monkeyHTML("idle", 54) : ""}` +
+            `${monkeyHTML(54)}` +
             `<b>Ask anything quickly</b>` +
             `<p>Runs in an empty folder with auto mode. Session is deleted when you close this chat.</p>` +
             `<div class="qc-chips">` +
@@ -280,12 +270,6 @@
     dock.classList.toggle("is-open", qc.open);
     backdrop.hidden = !(qc.open && isMobile);
 
-    const mk = monkeyState();
-    if (typeof monkeyHTML === "function") {
-      fabMk.innerHTML = monkeyHTML(mk, 54);
-      ava.innerHTML = monkeyHTML(mk, 30);
-    }
-
     const hasPerm = qc.perms.length > 0;
     fab.classList.toggle("is-busy", qc.busy && !qc.open && !hasPerm);
     fab.classList.toggle("is-perm", hasPerm && !qc.open);
@@ -358,7 +342,6 @@
     qc.turnAsst = null;
     qc.perms = [];
     qc.busy = false;
-    qc.toolActive = false;
     qc.statusLabel = "";
     qc.unread = false;
     qc.confirmMode = null;
@@ -413,7 +396,6 @@
     if (isAcp && !qc.sid) qc.clientId = reqSid;
 
     qc.busy = true;
-    qc.toolActive = false;
     qc.statusLabel = "Thinking…";
     qc.turnAsst = null;
     renderEnvBar();
@@ -431,7 +413,6 @@
     const r = await post("/prompt", payload).catch((err) => ({ ok: false, status: 0, json: async () => ({ error: err?.message }) }));
     if (!r.ok) {
       qc.busy = false;
-      qc.toolActive = false;
       qc.statusLabel = "";
       if (isNew) {
         qc.started = false;
@@ -463,7 +444,6 @@
     const j = await post("/interrupt", { sid }).then((r) => r.json(), () => null).catch(() => null);
     if (j && j.running === false) {
       qc.busy = false;
-      qc.toolActive = false;
       qc.statusLabel = "";
       qc.perms = [];
       renderPerms();
@@ -568,19 +548,16 @@
         break;
       case "thinking":
         qc.busy = true;
-        qc.toolActive = false;
         qc.statusLabel = "Thinking…";
         renderChrome();
         break;
       case "tool":
         qc.busy = true;
-        qc.toolActive = true;
         qc.statusLabel = quickToolStatus(e.name, e.kind);
         renderChrome();
         break;
       case "tool_result":
         if (qc.busy) {
-          qc.toolActive = false;
           qc.statusLabel = "Thinking…";
           renderChrome();
         }
@@ -633,7 +610,6 @@
         }
         qc.turnAsst = null;
         qc.busy = false;
-        qc.toolActive = false;
         qc.statusLabel = "";
         qc.perms = [];
         if (!qc.open && qc.msgs.some((m) => m.role === "asst" || m.role === "err")) qc.unread = true;

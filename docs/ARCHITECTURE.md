@@ -52,7 +52,7 @@ server.ts ── auth gate (passkey / TOTP session, optional Access JWT)
 
 - `public/index.html`: markup only. Styles in `public/app.css`.
 - `public/js/*.js`: classic scripts sharing globals, loaded in order at the end of `index.html` (core, steps, plugins, sidebar, account, search, composer, slash, events, files, git, terminal, main, and the feature files). A new file needs a `<script>` tag there. The page links them with `?v=<hash>` so no cache can mix old and new files.
-- `public/js/monkey.js`: the mascot (animated SVG, or the `AGENT_LOGO` image) and the turn status labels.
+- `public/js/monkey.js`: the mascot (a static image, or the `AGENT_LOGO` image) and the turn status labels.
 - `plugins/<id>/`: optional client add-ons with a `plugin.json` manifest; see [plugins.md](plugins.md).
 
 ## Data on disk

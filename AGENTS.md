@@ -38,6 +38,14 @@ Several agent sessions may work on this repo at the same time. The main checkout
 - `npx playwright test` (e2e; the "Agent" tests make real Haiku calls). Sessions the tests create (logged by the test server, e2e-sandbox folders, test-only titles) are deleted before and after the suite by `e2e/cleanup.ts`; a test that leaves a new kind of session behind should log it via `logTestSession` (`lib/e2e-log.ts`).
 - ACP tests run offline against `e2e/fixtures/fake-acp.mjs` (the test server sets `ACP_FAKE=1`). `ACP_REAL=1 npx playwright test e2e/acp-real.spec.ts` makes one real agy + opencode call on the cheapest models.
 
+## Light, smooth, useful first
+
+The first rule for every change: the app must be light and smooth, and each part must be useful.
+
+- No decoration: no 3D scenes, seasonal effects, animated mascots, glows, sound effects by default, or entrance animations.
+- Something may move only to say that work is in progress, as one small spinner; states are told with text and color. No infinite animation while the app is idle.
+- When a feature is only nice to look at, leave it out; do not add a setting for it.
+
 ## Machine resources (every feature)
 
 Banana and its plugin tools run all day on a developer laptop next to the IDE, browsers and other agents. Every new feature, plugin or tool must keep RAM, CPU and app performance in mind:

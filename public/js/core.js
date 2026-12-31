@@ -268,7 +268,6 @@ function add(html) {
   if (renderTarget === wrap) wrap.querySelector(".empty")?.remove();
   renderTarget.insertAdjacentHTML("beforeend", html.trim());
   const el = renderTarget.lastElementChild;
-  if (!state.opening && el) el.classList.add("enter");
   if (!state.opening) scroll();
   return el;
 }
@@ -291,8 +290,7 @@ const addUser = (t, imgs = [], uuid) => {
   const el = add(`<div class="user"${uuid ? ` data-uuid="${esc(uuid)}"` : ""}${renderIdx != null ? ` data-idx="${renderIdx}"` : ""}>${imgs.length ? `<div class="imgs">${imgs.map((u) => `<img src="${esc(u)}" alt="" loading="lazy">`).join("")}</div>` : ""}${userHTML(t)}`
     + (showRw ? `<div class="uacts"><button type="button" class="rw" title="Rewind to here" aria-label="Rewind to here">${icon("rotate-ccw", 14)}</button></div>` : "") + `</div>`);
   el._text = t.replace(ATTACHED, "");
-  if (!state.opening && typeof flyIn === "function") flyIn(el);
-  add(`<div class="who">${typeof whoHTML === "function" ? whoHTML() : `${monkeyHTML("idle", 24)}<span>${esc(AGENT_NAME)}</span>`}</div>`);
+  add(`<div class="who">${typeof whoHTML === "function" ? whoHTML() : `${monkeyHTML(24)}<span>${esc(AGENT_NAME)}</span>`}</div>`);
   if (!state.opening) scroll(true);
 };
 
@@ -617,7 +615,6 @@ function flushMarkdown(skipScroll = false) {
   mdPending = new Set();
   for (const e of batch) {
     e.innerHTML = (isUsageText(e._raw) ? usageCard(e._raw) : md(e._raw, true)) + `<button class="cp msgcp" title="Copy response">${icon("copy", 14)}</button>`;
-    if (typeof inkStream === "function") inkStream(e);
   }
   if (!skipScroll) {
     const host = batch.values().next().value?.closest?.(".sc-log") || log;
@@ -711,7 +708,6 @@ function addText(t, fresh) {
   let el;
   if (!fresh && last?.classList.contains("text")) { el = last; el._raw += t; }
   else { el = add('<div class="text"></div>'); el._raw = t; }
-  if (state.opening) el._inkLen = Infinity; // replayed: no ink fade (renderText runs after opening ends)
   renderText(el);
 }
 const filePathOf = (i) => {
@@ -853,10 +849,6 @@ function toolRow(s) {
   const row = htmlEl(`<details class="tool" data-id="${esc(s.id)}"${open ? " open" : ""}>
     <summary><span class="tool-ic is-${meta.cls}" aria-hidden="true">${icon(meta.icon, 14)}</span><span class="name">${esc(label)}</span><span class="arg mono"${argAttr}>${esc(arg)}</span>${badges}</summary>
     ${bodyHtml}<pre class="out"></pre></details>`);
-  if (s.running && !state.opening) {
-    row.classList.add("enter");
-    if (badges && typeof odometer === "function") odometer(row);
-  }
   s.el = row;
   syncToolRow(s);
   return row;
@@ -898,13 +890,11 @@ function permBody(name, input) {
 
 function addPermission({ id, name, input }) {
   if (name === "AskUserQuestion" && Array.isArray(input?.questions)) return addQuestions(id, input.questions);
-  const monkey = typeof monkeyHTML === "function" ? monkeyHTML("permission", 44) : "";
   const title = name === "ExitPlanMode"
     ? "Approve this plan and start editing?"
     : `${esc(AGENT_NAME)} wants to use <span class="mono">${esc(name)}</span>`;
   const card = add(`<div class="perm" data-perm="${esc(id)}">
     <div class="perm-head">
-      <div class="perm-monkey">${monkey}</div>
       <div class="perm-titles">
         <div class="perm-kicker"><span class="perm-dot" aria-hidden="true"></span>NEEDS YOUR OK</div>
         <h4>${title}</h4>
@@ -922,10 +912,8 @@ function addPermission({ id, name, input }) {
 }
 // AskUserQuestion: one block per question, options as radio/checkbox plus a free-text "Other".
 function addQuestions(id, questions) {
-  const monkey = typeof monkeyHTML === "function" ? monkeyHTML("permission", 44) : "";
   const card = add(`<div class="perm ask" data-perm="${esc(id)}" data-ask="1">
     <div class="perm-head">
-      <div class="perm-monkey">${monkey}</div>
       <div class="perm-titles">
         <div class="perm-kicker"><span class="perm-dot" aria-hidden="true"></span>NEEDS YOUR OK</div>
         <h4>${esc(AGENT_NAME)} has a question</h4>

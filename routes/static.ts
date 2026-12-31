@@ -62,6 +62,7 @@ const STATIC: Record<string, string> = { // PWA assets in public/
   "/icons/favicon-32.png": "image/png",
   "/icons/maskable-512.png": "image/png",
   "/icons/antigravity.svg": "image/svg+xml",
+  "/icons/monkey.svg": "image/svg+xml",
 };
 
 // Hash of the page's own files: an open tab compares it with the one it loaded with, and offers a

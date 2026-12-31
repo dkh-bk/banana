@@ -219,7 +219,6 @@ $("form").addEventListener("submit", async (e) => {
   if (typeof warnFullAccess === "function") warnFullAccess();
   state.lastUserPrompt = text;
   const sent = images.filter((i) => i.text == null), body = withFiles(text, images), queueing = busy();
-  if (!queueing && typeof armFlight === "function") armFlight();
   $("prompt").value = ""; images = []; renderAttach();
   // A new session gets its id here, so its events can be told apart from the start. The prompt bubble
   // comes back as the turn's first event.
