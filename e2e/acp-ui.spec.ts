@@ -65,11 +65,17 @@ test.describe("ACP browser UI (fake agent)", () => {
     await waitForAcpBackends(page);
 
     await expect(page.locator('#envSwitch .env-btn[data-env="claude"]')).toHaveAttribute("aria-checked", "true");
-    for (const [env, title] of [["claude", "Claude"], ["agy", "Antigravity (agy)"]] as const) {
+    for (const [env, title] of [["claude", "Claude (Alt+1)"], ["agy", "Antigravity (agy) (Alt+2)"]] as const) {
       const btn = page.locator(`#envSwitch .env-btn[data-env="${env}"]`);
       await expect(btn).toHaveAttribute("title", title);
       await expect(btn.locator("svg, img")).toBeVisible();
     }
+
+    // Alt+2 / Alt+1 shortcuts switch environments directly.
+    await page.keyboard.press("Alt+Digit2");
+    await expect(page.locator('#envSwitch .env-btn[data-env="agy"]')).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Alt+Digit1");
+    await expect(page.locator('#envSwitch .env-btn[data-env="claude"]')).toHaveAttribute("aria-checked", "true");
 
     // Claude env: Claude models + Effort only, no ACP models or switch hints.
     await page.locator("#modelBtn").click();

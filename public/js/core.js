@@ -139,6 +139,7 @@ function renderHeaderEnv() {
   el.title = ENV_LABEL[env];
   el.innerHTML = `${envSvg(env, 18)}<span class="henv-name">${ENV_NAME[env]}</span>`;
 }
+const ENV_KEY = { claude: "Alt+1", agy: "Alt+2", go: "Alt+3" };
 function renderEnvSwitch() {
   const sw = $("envSwitch");
   if (!sw) return;
@@ -147,10 +148,11 @@ function renderEnvSwitch() {
     const active = state.env === env;
     const unavail = env !== "claude" && state.backends?.[env]?.available === false;
     const label = ENV_LABEL[env] || env;
+    const key = ENV_KEY[env];
     btn.setAttribute("aria-checked", active ? "true" : "false");
     btn.classList.toggle("active", active);
     btn.disabled = unavail;
-    btn.title = unavail ? (env === "go" ? "Go (not set up)" : `${label} (CLI not installed)`) : label;
+    btn.title = unavail ? (env === "go" ? "Go (not set up)" : `${label} (CLI not installed)`) : (key ? `${label} (${key})` : label);
   });
 }
 function fmtTok(n) {

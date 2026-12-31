@@ -686,6 +686,15 @@ $("envSwitch")?.addEventListener("click", (e) => {
   if (!btn || btn.disabled) return;
   switchEnv(btn.dataset.env);
 });
+const ENV_SHORTCUT = { Digit1: "claude", Digit2: "agy", Digit3: "go" };
+addEventListener("keydown", (e) => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const env = ENV_SHORTCUT[e.code];
+  if (!env || document.querySelector("dialog[open]") || e.target.closest?.("#term")) return;
+  if (env !== "claude" && state.backends?.[env]?.available === false) return;
+  e.preventDefault();
+  switchEnv(env);
+});
 // Transcript user messages that the CLI wrote, not the user, are tagged text. Render them the way they appeared:
 // a local slash command (/mcp, /compact…) as typed with its output as the agent's reply, `!` shell mode as the command
 // and a code block, background task notifications and peer hand-backs as small notes, the compact summary folded,
