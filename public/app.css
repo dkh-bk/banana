@@ -1363,10 +1363,11 @@ a.fbtn { text-decoration: none; }
   display: none;
 }
 
-/* idle */
-.monkey[data-state="idle"] .mk-whole { animation: mkBreathe 3.2s ease-in-out infinite; }
-.monkey[data-state="idle"] .mk-tail { animation: mkTailWag 2.8s ease-in-out infinite; }
-.monkey[data-state="idle"] .mk-eyelids { animation: mkBlink 4.4s ease-in-out infinite; }
+/* idle: moves for about 10 s, then rests; an endless one costs a fifth of a CPU core on an idle page */
+.monkey[data-state="idle"] .mk-whole { animation: mkBreathe 3.2s ease-in-out 3; }
+.monkey[data-state="idle"] .mk-tail { animation: mkTailWag 2.8s ease-in-out 4; }
+.monkey[data-state="idle"] .mk-eyelids { animation: mkBlink 4.4s ease-in-out 2; }
+.monkey[data-state="idle"]:hover :is(.mk-whole, .mk-tail, .mk-eyelids) { animation-iteration-count: infinite; }
 
 /* thinking */
 .monkey[data-state="thinking"] .mk-mouth-smile { display: none; }
@@ -1649,17 +1650,17 @@ html.page-hidden *, html.page-hidden *::before, html.page-hidden *::after { anim
 .monkey.startle .mk-whole { animation: mkJump .45s ease-out 1; }
 .monkey.boop .mk-head { animation: mkBoop .3s ease-out 1; }
 @keyframes mkBoop { 40% { transform: rotate(-7deg) scale(1.04); } }
-.monkey.alive[data-tod="night"]:not(.asleep) .mk-mouth-open { display: inline; opacity: 0; animation: mkYawn 11s ease-in-out infinite; }
-.monkey.alive[data-tod="night"]:not(.asleep) .mk-mouth-smile { animation: mkYawnHide 11s ease-in-out infinite; }
+.monkey.alive[data-tod="night"]:not(.asleep) .mk-mouth-open { display: inline; opacity: 0; animation: mkYawn 11s ease-in-out 2; }
+.monkey.alive[data-tod="night"]:not(.asleep) .mk-mouth-smile { animation: mkYawnHide 11s ease-in-out 2; }
 @keyframes mkYawn { 0%, 78%, 100% { opacity: 0; } 82%, 94% { opacity: 1; } }
 @keyframes mkYawnHide { 0%, 78%, 100% { opacity: 1; } 82%, 94% { opacity: 0; } }
-.mk-steam { animation: mkSteam 2.4s ease-in-out infinite; }
+.mk-steam { animation: mkSteam 2.4s ease-in-out 5; }
 @keyframes mkSteam { 0%, 100% { opacity: .2; transform: translateY(1px); } 50% { opacity: .8; transform: translateY(-1.5px); } }
 .empty-mk .zzz { display: none; position: absolute; top: -6px; right: -14px; pointer-events: none; color: var(--muted); font-weight: 600; }
 .empty-mk.sleeping .zzz { display: block; }
-.zzz i { position: absolute; font-style: normal; font-size: var(--fs-xs); opacity: 0; animation: zzzUp 3s ease-in infinite; }
-.zzz i:nth-child(2) { font-size: var(--fs-ui); animation-delay: 1s; }
-.zzz i:nth-child(3) { font-size: var(--fs-read); animation-delay: 2s; }
+.zzz i { position: absolute; font-style: normal; font-size: var(--fs-xs); opacity: .7; animation: zzzUp 3s ease-in 3 backwards; } /* floats 3 times, then rests */
+.zzz i:nth-child(2) { font-size: var(--fs-ui); transform: translate(5px, -9px); animation-delay: 1s; }
+.zzz i:nth-child(3) { font-size: var(--fs-read); transform: translate(12px, -20px); animation-delay: 2s; }
 @keyframes zzzUp { 0% { opacity: 0; transform: translate(0, 10px); } 25% { opacity: .9; } 100% { opacity: 0; transform: translate(10px, -14px); } }
 .empty-mk .banana { position: absolute; left: 50%; top: 20%; font-size: 22px; pointer-events: none; animation: bananaArc .9s cubic-bezier(.3,.6,.4,1) forwards; }
 @keyframes bananaArc { 0% { transform: translate(-50%, 0) rotate(0) scale(.6); opacity: 0; } 15% { opacity: 1; }
