@@ -206,15 +206,15 @@ test.describe("UI (no model calls)", () => {
 
   test("Shift+Tab cycles permission mode", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator("#hMode")).toHaveText("Auto");
+    await expect(page.locator("#mode")).toHaveValue("auto");
     await page.keyboard.press("Shift+Tab");
-    await expect(page.locator("#hMode")).toHaveText("Manual");
+    await expect(page.locator("#mode")).toHaveValue("default");
     await page.keyboard.press("Shift+Tab");
-    await expect(page.locator("#hMode")).toHaveText("Accept edits");
+    await expect(page.locator("#mode")).toHaveValue("acceptEdits");
     await page.keyboard.press("Shift+Tab");
-    await expect(page.locator("#hMode")).toHaveText("Plan mode");
+    await expect(page.locator("#mode")).toHaveValue("plan");
     await page.keyboard.press("Shift+Tab");
-    await expect(page.locator("#hMode")).toHaveText("Auto");
+    await expect(page.locator("#mode")).toHaveValue("auto");
   });
 
   test("folder dialog navigates and opens a folder", async ({ page }) => {

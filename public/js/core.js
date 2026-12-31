@@ -1009,23 +1009,17 @@ function render() {
   $("hBranch").textContent = "⎇ " + state.branch;
   if (typeof syncBranch === "function") syncBranch();
   if (state.backend === "claude") {
-    $("hMode").textContent = MODE_LABEL[$("mode").value] || $("mode").value;
-    $("hMode").classList.remove("agy-pill");
     $("modelBtn").textContent = `${MODEL_INFO[$("model").value][0]} · ${EFFORT_INFO[$("effort").value][0]}`;
     $("modelBtn").dataset.short = `${MODEL_INFO[$("model").value][0].split(" ")[0]}·${{ low: "L", medium: "M", high: "H", xhigh: "XH", max: "Max" }[$("effort").value]}`;
     $("modelBtn").classList.remove("is-agy", "is-go");
   } else if (state.backend === "go") {
     const mObj = getAcpModelObj("go", state.acpModel);
-    $("hMode").textContent = MODE_LABEL[$("mode").value] || $("mode").value;
-    $("hMode").classList.remove("agy-pill");
     $("modelBtn").innerHTML = `<span class="go-mark">${goSvg(13)}</span>${esc(mObj.id)}`;
     $("modelBtn").dataset.short = shortModelName(mObj.id);
     $("modelBtn").classList.remove("is-agy");
     $("modelBtn").classList.add("is-go");
   } else {
     const mObj = getAcpModelObj(state.backend, state.acpModel);
-    $("hMode").textContent = `${state.backend} · ${mObj.name}`;
-    $("hMode").classList.add("agy-pill");
     $("modelBtn").innerHTML = `<span class="agy-mark">${agySvg(13)}</span>${esc(mObj.name)}`;
     $("modelBtn").dataset.short = shortModelName(mObj.name);
     $("modelBtn").classList.remove("is-go");
