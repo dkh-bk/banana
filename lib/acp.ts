@@ -298,6 +298,7 @@ export class AcpProcess {
   private updateListeners = new Map<string, (update: any) => void>();
   private buf = "";
   private idleTimer?: NodeJS.Timeout;
+  private idleAt = 0;
   private closed = false;
 
   constructor(provider: ProviderId) {
@@ -341,9 +342,12 @@ export class AcpProcess {
     }
   }
 
-  scheduleIdleKill() {
+  // keepDeadline: listing sessions is not use, so an open sidebar must not keep an idle agent alive.
+  scheduleIdleKill(keepDeadline = false) {
     this.touch();
     if (this.closed) return;
+    const delay = keepDeadline && this.idleAt ? Math.max(this.idleAt - Date.now(), 30_000) : IDLE_KILL_MS;
+    this.idleAt = Date.now() + delay;
     for (const run of acpRuns.values()) {
       if (run.provider === this.provider) return;
     }
@@ -352,7 +356,7 @@ export class AcpProcess {
         if (run.provider === this.provider) return;
       }
       this.kill();
-    }, IDLE_KILL_MS);
+    }, delay);
     this.idleTimer.unref();
   }
 
@@ -896,7 +900,7 @@ export async function listAcpSessions(
   try {
     const proc = await getProcess(provider);
     const res = await proc.request("session/list", cwd ? { cwd } : {});
-    proc.scheduleIdleKill();
+    proc.scheduleIdleKill(true);
     const list: any[] = Array.isArray(res?.sessions) ? res.sessions : [];
     return list
       .map((s) => ({
@@ -988,7 +992,8 @@ export async function acpBackends(): Promise<Record<ProviderId, AcpBackendMeta>>
     const stale = !cached || now - cached.updatedAt > BACKEND_CACHE_TTL_MS;
     const inCooldown = unavailAt !== undefined && now - unavailAt < UNAVAILABLE_COOLDOWN_MS;
 
-    if (stale && !inCooldown && !probing.has(p)) {
+    // A probe starts the agent (hundreds of MB): do it when nothing is known yet, else only refresh while it runs.
+    if (stale && (!cached || processes.has(p)) && !inCooldown && !probing.has(p)) {
       const job = (async () => {
         try {
           await mkdir(PROBE_DIR, { recursive: true });
@@ -1020,8 +1025,37 @@ export async function acpBackends(): Promise<Record<ProviderId, AcpBackendMeta>>
 // the last known rows and let the refresh finish in the background.
 const SESSION_LIST_WAIT_MS = 1500;
 let lastSessionRows: AcpSessionRow[] = [];
+let sessionRowsLoaded = false;
 
-export async function listAllAcpSessions(): Promise<AcpSessionRow[]> {
+const sessionRowsPath = () => cacheFilePath()?.replace(/(\.json)?$/, "-sessions.json") ?? null;
+
+async function loadSessionRowsOnce(): Promise<void> {
+  if (sessionRowsLoaded) return;
+  sessionRowsLoaded = true;
+  const file = sessionRowsPath();
+  if (!file) return;
+  try {
+    const rows = JSON.parse(await readFile(file, "utf8"));
+    if (!Array.isArray(rows) || lastSessionRows.length) return;
+    lastSessionRows = rows.filter((r) => PROVIDER_IDS.includes(r?.provider) && typeof r.sid === "string" && typeof r.cwd === "string"
+      && typeof r.title === "string" && typeof r.updatedAt === "string" && !deletedSessions.has(r.sid));
+    for (const r of lastSessionRows) if (!sessionCwds.has(r.sid)) sessionCwds.set(r.sid, r.cwd);
+  } catch { /* missing or unreadable cache file */ }
+}
+
+async function saveSessionRows(): Promise<void> {
+  const file = sessionRowsPath();
+  if (!file) return;
+  try {
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, JSON.stringify(lastSessionRows) + "\n", { mode: 0o600 });
+  } catch { /* write errors ignored */ }
+}
+
+// start: the user is in an ACP environment. Otherwise a stopped agent stays stopped and its last known rows are listed.
+export async function listAllAcpSessions(start: boolean): Promise<AcpSessionRow[]> {
+  await loadSessionRowsOnce();
+  if (!start && !PROVIDER_IDS.some((p) => processes.has(p))) return lastSessionRows;
   if (sessionListCache && Date.now() - sessionListCache.at < SESSION_LIST_TTL_MS) {
     return sessionListCache.rows;
   }
@@ -1045,13 +1079,20 @@ export async function listAllAcpSessions(): Promise<AcpSessionRow[]> {
       }
       sessionListCache = { at: Date.now(), rows: merged };
       lastSessionRows = merged;
+      if (PROVIDER_IDS.every((p) => processes.has(p))) await saveSessionRows(); // a failed start lists nothing: keep the file
       return merged;
     })().finally(() => {
       sessionListInFlight = null;
     });
   }
   let timer: NodeJS.Timeout | undefined;
-  const stale = new Promise<AcpSessionRow[]>((r) => { timer = setTimeout(() => r(lastSessionRows), SESSION_LIST_WAIT_MS); });
+  const refresh = sessionListInFlight;
+  const stale = new Promise<AcpSessionRow[]>((r) => {
+    timer = setTimeout(() => {
+      r(lastSessionRows);
+      refresh.then(() => send({ type: "sessions" }), () => {}); // browsers reload the list once it is there
+    }, SESSION_LIST_WAIT_MS);
+  });
   try {
     return await Promise.race([sessionListInFlight, stale]);
   } finally {
@@ -1103,7 +1144,10 @@ export async function deleteAcpSession(sid: string): Promise<void> {
   sessionContext.delete(sid);
   sessionListCache = null;
   lastSessionRows = lastSessionRows.filter((r) => r.sid !== sid);
+  await saveSessionRows();
 }
+
+export const _acpRunning = (provider: ProviderId) => processes.has(provider) || starting.has(provider);
 
 export function acpSessionCwd(sid: string): string | undefined {
   return sessionListCache?.rows.find((r) => r.sid === sid)?.cwd ?? sessionCwds.get(sid);
@@ -1120,6 +1164,7 @@ export function _resetAcpForTests() {
   historyInFlight.clear();
   sessionApplied.clear();
   backendCacheLoaded = false;
+  sessionRowsLoaded = false;
   backendCache.clear();
   probing.clear();
   providerUnavailableAt.clear();

@@ -138,7 +138,7 @@ test.describe("sidebar", () => {
 
   async function open(page: Page, sessions = fake()) {
     const posts: { url: string; body: any }[] = [];
-    await page.route("**/sessions", async (r) => {
+    await page.route(/\/sessions(\?|$)/, async (r) => {
       const real = await r.fetch().then((x) => x.json()).catch(() => null); // null: the test ended meanwhile
       if (real) await r.fulfill({ json: { ...real, sessions } }).catch(() => {});
     });

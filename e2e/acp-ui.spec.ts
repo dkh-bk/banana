@@ -259,7 +259,7 @@ test.describe("ACP browser UI (fake agent)", () => {
 
   test("7. defaults to auto mode across all envs and Neon Medium on agy", async ({ page }) => {
     let supplyBackends = false;
-    await page.route("**/sessions", async (route) => {
+    await page.route(/\/sessions(\?|$)/, async (route) => {
       try {
         const resp = await route.fetch();
         const body = await resp.json();

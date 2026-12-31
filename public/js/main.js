@@ -16,7 +16,7 @@ setInterval(checkVersion, 5 * 60_000);
 (async () => {
   const deep = new URLSearchParams(location.search).get("session");
   linkedSid = deep;
-  const d = await getJson("/sessions" + (deep && !isAcpSid(deep) ? `?with=${encodeURIComponent(deep)}` : ""));
+  const d = await getJson(sessionsUrl(deep));
   state.home = d.home;
   if (d.backends) state.backends = d.backends;
   await newSession(d.defaultCwd);

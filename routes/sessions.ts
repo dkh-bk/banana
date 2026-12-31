@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdir, open, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { listSessions, getSessionMessages, getSessionInfo, renameSession, forkSession, archiveSession, deleteSession, tagSession } from "@anthropic-ai/claude-agent-sdk";
 import { HOME, UUID, json, readJson, safeDir, cwdFromFile, type Route } from "../lib/http.js";
 import { logTestSession } from "../lib/e2e-log.js";
@@ -110,12 +111,12 @@ async function readTranscriptHead(path: string): Promise<{ backend: "claude" | "
     const fh = await open(path, "r");
     try {
       let buf = "";
-      const chunk = Buffer.alloc(1 << 20);
+      const chunk = Buffer.alloc(1 << 16), decoder = new StringDecoder("utf8");
       let sawUser = false;
       while (true) {
         const { bytesRead } = await fh.read(chunk, 0, chunk.length, null);
         if (bytesRead <= 0) break;
-        buf += chunk.toString("utf8", 0, bytesRead);
+        buf += decoder.write(chunk.subarray(0, bytesRead));
         let nl: number;
         while ((nl = buf.indexOf("\n")) >= 0) {
           const line = buf.slice(0, nl).trim();
@@ -334,7 +335,7 @@ export const routes: Route[] = [
   { method: "GET", match: "/sessions", handle: async (req, res, url) => {
     const [sessions, acpSessions, acpBackendsMeta, favorites, quickActions, quickChatCwd, keptQuick, goAvailable, goModelList, scratchDir] = await Promise.all([
       listSessions({ limit: 300 }), // all projects; grouped by cwd in the browser
-      listAllAcpSessions(),
+      listAllAcpSessions(url.searchParams.has("acp")),
       acpBackends(),
       readFavorites(),
       readQuickActions(),
@@ -352,7 +353,9 @@ export const routes: Route[] = [
     }
     await Promise.all(sessions.filter((s) => !s.cwd).map(async (s) => { s.cwd = (await cwdFromFile(s.sessionId)) ?? undefined; }));
     const paths = await sessionFilePaths();
-    await Promise.all(sessions.map(async (s) => {
+    // Each file takes read buffers: a few at a time, or a cold list of 300 allocates hundreds of MB the process keeps.
+    const queue = sessions.values();
+    await Promise.all(Array.from({ length: 8 }, async () => { for (const s of queue) {
       const path = paths.get(s.sessionId);
       s.lastModified = await lastActivity(path, s.lastModified);
       if (path) {
@@ -361,7 +364,7 @@ export const routes: Route[] = [
         (s as any).headTitle = head.title;
       }
       (s as any).groupCwd = s.cwd ? await groupCwd(s.cwd) : undefined;
-    }));
+    } }));
     const backends = {
       ...acpBackendsMeta,
       go: { available: goAvailable, models: goModelList, blockedDirs: GO_BLOCKED_DIRS, defaultModel: GO_DEFAULT_MODEL },

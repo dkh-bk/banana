@@ -127,6 +127,7 @@ function onEvent(m) {
         openSession(state.sessionId, state.cwd, state.branch);
       }
       return;
+    case "sessions": if (!syncing) loadSessions(); return;
     case "usage": return setUsage(e);
     case "suggestion":
       if (sid && !aux && !runs.has(sid) && typeof setNext === "function") setNext(sid, "suggest", e.text);

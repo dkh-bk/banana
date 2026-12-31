@@ -426,7 +426,13 @@ let popFav = null;
 let sessLoad = null, sessAgain = null;
 // The session the page was opened on stays listed while it is open, even when it is archived.
 let linkedSid = null; // set by main.js
-const sessionsUrl = () => "/sessions" + (linkedSid && linkedSid === state.sessionId ? `?with=${encodeURIComponent(linkedSid)}` : "");
+// acp=1 lets the server start agy to list its sessions; other environments must not pay for that process.
+const sessionsUrl = (sid = linkedSid === state.sessionId ? linkedSid : null) => {
+  const q = new URLSearchParams();
+  if (sid && !isAcpSid(sid)) q.set("with", sid);
+  if (state.env === "agy" || (sid && isAcpSid(sid))) q.set("acp", "1");
+  return "/sessions" + (q.size ? "?" + q : "");
+};
 async function loadSessions(d) {
   if (d) return applySessions(d);
   if (sessLoad) return (sessAgain ??= sessLoad.catch(() => {}).then(() => { sessAgain = null; return loadSessions(); }));
@@ -671,6 +677,7 @@ async function switchEnv(env, modelId) {
   setBackend(env, modelId);
   if ($("modelPop")) $("modelPop").hidden = true;
   redrawSessions();
+  if (env === "agy") loadSessions().catch(() => {});
   if (openBackend && openBackend !== state.env) {
     await newSession(state.cwd);
   } else {

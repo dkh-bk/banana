@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -253,6 +253,31 @@ test.describe("ACP core (fake agent, node-level)", () => {
     const respawnEvs = capRespawn.events.filter((e) => e.sid === sid2);
     expect(respawnEvs.find((e) => e.type === "result")?.subtype).toBe("success");
     expect(respawnEvs[respawnEvs.length - 1]?.type).toBe("idle");
+  });
+
+  test("listing sessions does not start the agent unless asked, and keeps the last rows across a restart", async () => {
+    const prev = process.env.ACP_CACHE_FILE;
+    const dir = await mkdtemp(join(tmpdir(), "acp-cache-"));
+    process.env.ACP_CACHE_FILE = join(dir, "acp.json");
+    try {
+      acp._resetAcpForTests();
+      expect(await acp.listAllAcpSessions(false)).toEqual([]);
+      expect(acp._acpRunning("agy")).toBe(false);
+
+      const { sid } = await acp.newAcpSession("agy", tmpdir());
+      await expect.poll(async () => (await acp.listAllAcpSessions(true)).map((r) => r.sid)).toContain(sid);
+
+      acp._resetAcpForTests(); // server restart
+      const rows = await acp.listAllAcpSessions(false);
+      expect(rows.map((r) => r.sid)).toContain(sid);
+      expect(acp.acpSessionCwd(sid)).toBe(rows.find((r) => r.sid === sid)!.cwd);
+      await acp.acpBackends(); // models are cached: no probe either
+      expect(acp._acpRunning("agy")).toBe(false);
+    } finally {
+      if (prev === undefined) delete process.env.ACP_CACHE_FILE; else process.env.ACP_CACHE_FILE = prev;
+      acp._resetAcpForTests();
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   test("ACP_FAKE without ACP_CACHE_FILE never writes fake models to the live cache", async () => {
