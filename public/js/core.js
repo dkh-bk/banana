@@ -993,8 +993,22 @@ function renderSessionTitle() {
   baseTitle ??= document.title; // instance.js has added the machine name by the first render
   const s = state.sessionId && state.sessions.find((x) => x.id === state.sessionId);
   const title = s ? s.title || "(untitled)" : "";
-  $("hTitle").textContent = $("hTitle").title = title;
   document.title = title ? `${baseTitle} - ${title}` : baseTitle;
+  syncPmsLink(title);
+}
+// Task number of a title such as "acme-374 - Fix the cart", "PMS 12/374: ...", "Task 374" or "#374 ...".
+const taskNumber = (title) => /^(?:PMS \d+\/|(?:Task|Review) |#|[\p{L}\d_.]+-)?(\d+)(?=[\s:]|$)/u.exec(title)?.[1];
+let pmsKey = "";
+async function syncPmsLink(title) {
+  const n = claudeLike() ? taskNumber(title) : null, key = n ? `${state.sessionId}/task?number=${n}` : "";
+  if (key === pmsKey) return;
+  pmsKey = key;
+  $("pmsBtn").hidden = true;
+  if (!key) return;
+  const url = await getJson(`/sessions/${key}`).then((r) => r.url, () => null);
+  if (!url || key !== pmsKey) return;
+  $("pmsBtn").href = url;
+  $("pmsBtn").hidden = false;
 }
 function render() {
   syncUrl();

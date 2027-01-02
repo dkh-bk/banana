@@ -1,9 +1,11 @@
 // Session list (sidebar), transcripts, and per-session actions (rename, fork, pin, archive, delete, open in app).
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { createReadStream } from "node:fs";
 import { mkdir, open, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
+import { createInterface } from "node:readline";
 import { StringDecoder } from "node:string_decoder";
 import { listSessions, getSessionMessages, getSessionInfo, renameSession, forkSession, archiveSession, deleteSession, tagSession } from "@anthropic-ai/claude-agent-sdk";
 import { HOME, UUID, json, readJson, safeDir, cwdFromFile, type Route } from "../lib/http.js";
@@ -243,6 +245,17 @@ async function statSessionFile(id: string): Promise<{ path: string; mtimeMs: num
   return null;
 }
 
+// The PMS link a session mentions most for its task number (ActiveCollab form: <site>/projects/<id>/tasks/<number>).
+async function findTaskUrl(id: string, number: string): Promise<string | null> {
+  const file = await statSessionFile(id);
+  if (!file) return null;
+  const link = new RegExp(`https?://[\\w.:-]+(?:/[\\w-]+)*?/projects/\\d+/tasks/${number}(?!\\d)`, "g");
+  const seen = new Map<string, number>();
+  for await (const line of createInterface({ input: createReadStream(file.path), crlfDelay: Infinity }))
+    for (const [url] of line.matchAll(link)) seen.set(url, (seen.get(url) ?? 0) + 1);
+  return [...seen].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
 async function getSlimMessages(id: string): Promise<any[]> {
   const st = await statSessionFile(id);
   if (st) {
@@ -468,6 +481,11 @@ export const routes: Route[] = [
     if (b?.type !== "image" || b.source?.type !== "base64") return json(res, 404, { error: "Image not found." });
     res.writeHead(200, { "content-type": b.source.media_type, "cache-control": "private, max-age=31536000, immutable" })
       .end(Buffer.from(b.source.data, "base64"));
+  } },
+  { method: "GET", match: /^\/sessions\/[0-9a-f-]{36}\/task$/, handle: async (_req, res, url) => {
+    const number = url.searchParams.get("number") ?? "";
+    if (!/^\d{1,9}$/.test(number)) return json(res, 400, { error: "Bad task number." });
+    json(res, 200, { url: await findTaskUrl(url.pathname.split("/")[2], number) });
   } },
   { method: "GET", match: /^\/sessions\//, handle: async (req, res, url) => {
     const id = decodeURIComponent(url.pathname.slice(10));
